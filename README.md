@@ -129,6 +129,13 @@ their service manager instead.
 On Linux, put machine-specific Sway settings, such as monitor layout, in
 `~/.config/sway/local.conf`. Sway loads it last if it exists; it stays outside the repo.
 
+## Agent skills
+
+`home/.agents/skills/` holds skills for agents that read `~/.agents/skills`, such as hax. Claude
+Code reads only `~/.claude/skills`, so `install.sh` links that directory to `~/.agents/skills`, and
+a skill installed in either place serves both. A skill that was only in `~/.claude/skills` moves
+to the backup with that directory; move it into `~/.agents/skills`.
+
 ## Playwright CLI
 
 Global npm packages install under `~/.local`, whose `bin/` is on `PATH`. `~/.npmrc` also skips
@@ -139,14 +146,12 @@ reaches the machine; pass `--min-release-age=0` to take a fresh one anyway.
 npm install -g @playwright/cli@latest
 ```
 
-Link its agent skill into the shared and Claude Code skill directories once per machine. The links
-point into the npm package, so the skill follows every CLI upgrade:
+Link its agent skill into the shared skill directory once per machine, after `install.sh`. The link
+points into the npm package, so the skill follows every CLI upgrade:
 
 ```sh
-for dir in ~/.agents/skills ~/.claude/skills; do
-  mkdir -p "$dir"
-  ln -sfn ~/.local/lib/node_modules/@playwright/cli/skills/playwright-cli "$dir/playwright-cli"
-done
+ln -sfn ~/.local/lib/node_modules/@playwright/cli/skills/playwright-cli \
+  ~/.agents/skills/playwright-cli
 ```
 
 `~/.playwright/cli.config.json` launches the system Chromium or Chrome through

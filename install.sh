@@ -73,6 +73,9 @@ install_tree() {
 install_tree "$SCRIPT_DIR/home" true
 install_tree "$OS_HOME"
 
+# Claude Code reads skills only from its own directory; give it the cross-agent one.
+link_file "$HOME/.agents/skills" .claude/skills
+
 if [ ! -f "$HOME/.profile.local" ]; then
     echo ""
     echo "Reminder: create ~/.profile.local for machine-specific environment config."
