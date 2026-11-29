@@ -616,6 +616,9 @@ require("fzf-lua").setup({
 -- repository, not installed from here. nvim-treesitter stays on the runtimepath only
 -- for its grammar table, query files, and filetype aliases.
 do
+  -- jsonl has no syntax file; the json grammar accepts multiple top-level values.
+  vim.treesitter.language.register("json", "jsonl")
+
   local ts_hl_group = vim.api.nvim_create_augroup("nvim-treesitter-highlight", { clear = true })
   vim.api.nvim_create_autocmd("FileType", {
     group = ts_hl_group,
