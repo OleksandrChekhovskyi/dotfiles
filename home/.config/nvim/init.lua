@@ -1122,9 +1122,12 @@ end, { desc = "Toggle file explorer focus" })
 -- Oil-style browsing: "-" shows the current file in a directory view in the current
 -- window, separate from the sidebar's. It comes back as it was left if it contains the file.
 map("n", "-", function()
-  local file = vim.api.nvim_buf_get_name(0)
+  -- bufname() keeps the symlinked directories the file was opened through;
+  -- nvim_buf_get_name() and expand("%:p") resolve them.
+  local name = vim.fn.bufname()
+  local file = name ~= "" and vim.fs.abspath(name)
   local args = { source = "filesystem", position = "current" }
-  if vim.bo.buftype == "" and file ~= "" and vim.uv.fs_stat(file) then
+  if vim.bo.buftype == "" and file and vim.uv.fs_stat(file) then
     local win = vim.api.nvim_get_current_win()
     local root = require("neo-tree.sources.manager").get_state("filesystem", nil, win).path
     if not (root and vim.fs.relpath(root, file)) then
