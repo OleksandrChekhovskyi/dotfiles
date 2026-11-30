@@ -778,16 +778,45 @@ require("diffview").setup({
       { "n", "<C-P>", "[c", { remap = true, desc = "Previous hunk" } },
       { "n", "<leader>e", diffview_actions.toggle_files, { desc = "Toggle file panel" } },
       { "n", "gf", diffview_goto_file, { desc = "Open the file at the matching line" } },
+      { "n", "<leader>gm", diffview_actions.open_commit_log, { desc = "Show commit message" } },
+      -- The global H / L cycle buffers, which would replace the diff buffer; step files instead.
+      { "n", "H", diffview_actions.select_prev_entry, { desc = "Previous file" } },
+      { "n", "L", diffview_actions.select_next_entry, { desc = "Next file" } },
     },
     file_panel = {
       { "n", "q", "<cmd>DiffviewClose<cr>", { desc = "Close diffview" } },
       { "n", "<leader>e", diffview_actions.toggle_files, { desc = "Toggle file panel" } },
       { "n", "gf", diffview_goto_file, { desc = "Open the file at the matching line" } },
+      { "n", "<leader>gm", diffview_actions.open_commit_log, { desc = "Show commit message" } },
+      -- nowait: cutlass maps mm, which would otherwise delay m.
+      { "n", "m", diffview_actions.open_commit_log, {
+        nowait = true,
+        desc = "Show commit message",
+      } },
+      -- H / L step files as in the diff windows; their defaults move to W and m.
+      { "n", "H", diffview_actions.select_prev_entry, { desc = "Previous file" } },
+      { "n", "L", diffview_actions.select_next_entry, { desc = "Next file" } },
+      { "n", "W", diffview_actions.toggle_hide_selected, { desc = "Hide selected files" } },
     },
     file_history_panel = {
       { "n", "q", "<cmd>DiffviewClose<cr>", { desc = "Close diffview" } },
       { "n", "<leader>e", diffview_actions.toggle_files, { desc = "Toggle file panel" } },
       { "n", "gf", diffview_goto_file, { desc = "Open the file at the matching line" } },
+      { "n", "<leader>gm", diffview_actions.open_commit_log, { desc = "Show commit message" } },
+      { "n", "m", diffview_actions.open_commit_log, {
+        nowait = true,
+        desc = "Show commit message",
+      } },
+      -- H / L step files as in the diff windows; their defaults move to D and m.
+      { "n", "H", diffview_actions.select_prev_entry, { desc = "Previous file" } },
+      { "n", "L", diffview_actions.select_next_entry, { desc = "Next file" } },
+      { "n", "D", diffview_actions.diff_against_head, { desc = "Diff HEAD against this commit" } },
+    },
+    commit_log_panel = {
+      { "n", "<leader>gm", diffview_actions.close, { desc = "Close commit message" } },
+      -- Keep the global buffer cycling from replacing the panel's buffer.
+      { "n", "H", "H", { desc = "Top of window" } },
+      { "n", "L", "L", { desc = "Bottom of window" } },
     },
   },
 })
