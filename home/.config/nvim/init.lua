@@ -858,13 +858,18 @@ local function close_existing_diffviews()
   end
 end
 
+-- Open a Diffview from an Ex command, or from a function for one given an argument list.
 local function open_unique_diffview(command)
   close_existing_diffviews()
   local layout = vim.o.columns < 120 and "diff1_inline" or "diff2_horizontal"
   local view_config = require("diffview.config").get_config().view
   view_config.default.layout = layout
   view_config.file_history.layout = layout
-  vim.cmd(command)
+  if type(command) == "function" then
+    command()
+  else
+    vim.cmd(command)
+  end
 end
 
 local function git_has_changes()
@@ -882,8 +887,146 @@ local function git_has_changes()
   return result.code == 0 and result.stdout ~= ""
 end
 
--- Git gutter signs
-require("gitsigns").setup({
+-- Git gutter signs and blame
+local gitsigns = require("gitsigns")
+
+local function blame_panel_win()
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "gitsigns-blame" then
+      return win
+    end
+  end
+end
+
+local function toggle_blame()
+  local win = blame_panel_win()
+  if win then
+    vim.api.nvim_win_close(win, false)
+  else
+    gitsigns.blame()
+  end
+end
+
+-- Open a commit (or, without one, the working tree changes) in Diffview, at a path (absolute or
+-- relative to the repository root) and line when given.
+local function open_commit_in_diffview(root, rev, path, row)
+  local args = { "-C" .. root }
+  if rev then
+    table.insert(args, rev .. "^!")
+  end
+  if path then
+    path = vim.startswith(path, "/") and path or root .. "/" .. path
+    table.insert(args, "--selected-file=" .. path)
+    table.insert(args, "--selected-row=" .. (row or 1))
+  end
+  open_unique_diffview(function() require("diffview").open(args) end)
+end
+
+-- Open the commit that last changed the blamed line in Diffview, at that line. An uncommitted
+-- line opens the working tree changes instead.
+local function blame_open_in_diffview()
+  local info, bufnr = gitsigns.get_blame()
+  local status = info and vim.b[bufnr].gitsigns_status_dict
+  if not (status and status.root) then
+    return
+  end
+  if tonumber(info.sha, 16) == 0 then
+    local path = vim.uv.fs_realpath(vim.api.nvim_buf_get_name(bufnr))
+    open_commit_in_diffview(status.root, nil, path, info.final_lnum)
+  else
+    open_commit_in_diffview(status.root, info.sha, info.filename, info.orig_lnum)
+  end
+end
+
+-- The file and new-side line of a gitsigns commit patch at the cursor, or nothing above the
+-- first file.
+local function commit_patch_position()
+  local row = vim.api.nvim_win_get_cursor(0)[1]
+  local lines = vim.api.nvim_buf_get_lines(0, 0, row, false)
+  local new_start, offset, path
+  for i = row, 1, -1 do
+    local line = lines[i]
+    if not new_start then
+      local start = line:match("^@@ %-[%d,]+ %+(%d+)")
+      if start then
+        new_start, offset = tonumber(start), 0
+        for j = i + 1, row - 1 do
+          if lines[j]:match("^[ +]") then
+            offset = offset + 1
+          end
+        end
+      end
+    end
+    path = line:match("^%+%+%+ b/(.*)") or path
+    if line:match("^%-%-%- a/") and (not path or lines[i + 1] == "+++ /dev/null") then
+      path = line:match("^%-%-%- a/(.*)")
+    end
+    if line:match("^diff ") then
+      break
+    end
+  end
+  return path, new_start and math.max(new_start + offset, 1)
+end
+
+-- Open the commit of a gitsigns commit view in Diffview, at the file and line under the cursor.
+local function commit_view_open_in_diffview()
+  local commit = vim.b.gitsigns_commit
+  local path, row = commit_patch_position()
+  open_commit_in_diffview(commit.root, commit.revision, path, row)
+end
+
+vim.api.nvim_create_autocmd("FileType", {
+  group = vim.api.nvim_create_augroup("nvim-gitsigns-commit", { clear = true }),
+  pattern = "git",
+  callback = function(event)
+    if vim.b[event.buf].gitsigns_commit then
+      vim.keymap.set("n", "d", commit_view_open_in_diffview, {
+        buf = event.buf,
+        nowait = true,
+        desc = "Open commit in Diffview",
+      })
+    end
+  end,
+})
+
+vim.api.nvim_create_autocmd("FileType", {
+  group = vim.api.nvim_create_augroup("nvim-gitsigns-blame", { clear = true }),
+  pattern = "gitsigns-blame",
+  callback = function(event)
+    local function map(lhs, rhs, desc)
+      vim.keymap.set("n", lhs, rhs, { buf = event.buf, nowait = true, desc = desc })
+    end
+    -- The message only; d opens the change itself in Diffview.
+    local function show_commit() gitsigns.blame_line({ full = true, hunk = false }) end
+    map("q", "<cmd>close<cr>", "Close blame")
+    map("<leader>gb", "<cmd>close<cr>", "Close blame")
+    map("K", show_commit, "Show commit details")
+    map("<leader>gm", show_commit, "Show commit details")
+    map("d", blame_open_in_diffview, "Open commit in Diffview")
+  end,
+})
+
+-- Lead each commit block in the blame panel with its date and summary. The author shows only
+-- when it is someone else; the hash, full message, and diff are on K and d.
+local function blame_header(username, info)
+  local date = { os.date("%Y-%m-%d", info.author_time), "Comment" }
+  if tonumber(info.sha, 16) == 0 then
+    return { date, { " " }, { "Not committed yet", "Comment" } }, false
+  end
+  local chunks = { date, { " " } }
+  if info.author ~= username then
+    local name = info.author:match("^%S+") or info.author
+    vim.list_extend(chunks, { { name .. ":", "Identifier" }, { " " } })
+  end
+  table.insert(chunks, { info.summary })
+  return chunks, false
+end
+
+gitsigns.setup({
+  blame_formatter = blame_header,
+  blame_max_width = 0.3,
+  -- Highlight a commit's lines only once the cursor rests on it, not while moving across lines.
+  blame_highlight_delay = 500,
   on_attach = function(bufnr)
     local gs = require("gitsigns")
     local map = function(mode, l, r, desc)
@@ -1206,6 +1349,7 @@ end, { desc = "File history (current)" })
 map("n", "<leader>gg", function()
   open_unique_diffview("DiffviewFileHistory")
 end, { desc = "Git log (repo history)" })
+map("n", "<leader>gb", toggle_blame, { desc = "Blame file" })
 
 -- Copy references
 map({ "n", "x" }, "yr", ":CopyReference file<cr>", { silent = true, desc = "Copy file path" })

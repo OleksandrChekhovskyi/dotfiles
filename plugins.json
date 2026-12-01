@@ -99,8 +99,8 @@
           "ref": "refs/heads/nvim-ide"
         },
         "gitsigns.nvim": {
-          "url": "https://github.com/lewis6991/gitsigns.nvim",
-          "ref": "refs/heads/main"
+          "url": "https://github.com/OleksandrChekhovskyi/gitsigns.nvim",
+          "ref": "refs/heads/nvim-ide"
         },
         "nvim-lspconfig": {
           "url": "https://github.com/neovim/nvim-lspconfig",
