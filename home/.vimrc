@@ -475,11 +475,12 @@ let g:lsp_servers = [
     \                  '.git/', '.git'],
     \ },
     \ {
-    \   'name': 'pyright',
+    \   'name': 'ty',
     \   'filetype': 'python',
-    \   'path': 'pyright-langserver',
-    \   'args': ['--stdio'],
-    \   'rootSearch': ['pyproject.toml', 'setup.py', 'setup.cfg', '.git/', '.git'],
+    \   'path': 'ty',
+    \   'args': ['server'],
+    \   'rootSearch': ['ty.toml', 'pyproject.toml', 'setup.py', 'setup.cfg',
+    \                  '.git/', '.git'],
     \ },
     \ extend({
     \   'name': 'typescript',

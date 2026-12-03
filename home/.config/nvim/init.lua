@@ -1139,7 +1139,7 @@ do
   vim.lsp.enable({
     "clangd",
     "lua_ls",
-    "pyright",
+    "ty",
     "rust_analyzer",
     typescript_server(),
   })
