@@ -65,6 +65,9 @@ bindsym $mod+Shift+8 move container to workspace number 8
 bindsym $mod+Shift+9 move container to workspace number 9
 bindsym $mod+Shift+0 move container to workspace number 10
 
+# Hide the edge borders of a lone tiled window, but keep its title bar.
+hide_edge_borders smart
+
 # Layout and scratchpad (b/v: split, s/w/e: layout, f: fullscreen, a: parent)
 bindcode $mod+56 split h
 bindcode $mod+55 split v
