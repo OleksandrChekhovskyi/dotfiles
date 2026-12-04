@@ -49,3 +49,16 @@ or broad `pkill` / `killall` commands that could terminate their sessions or you
   one, check the other, but don't force parity for platform-specific features.
 - Keep machine-specific paths and secrets in `~/.profile.local`, never in tracked files.
 - `install.sh` is idempotent; re-running it skips already-correct symlinks.
+
+## Commit Messages
+
+- Use an area prefix like `nvim:` or `tmux:` for scoped changes; omit it for general repository
+  updates. When a change spans closely related areas, join them with `/`, as in `vim/nvim:`.
+- Write the subject in sentence case after the prefix and end it with a period. Use past tense for
+  changes made ("Disabled focus follows mouse.") or present tense to state how things behave from
+  now on ("Show battery status and time in the status bar.").
+- A subject alone is fine for straightforward changes. For non-trivial changes, add a blank line
+  and a brief body explaining why the change was made and summarizing what changed. The body is
+  free-form; use whatever tense reads naturally. Wrap body prose at roughly 80–90 columns.
+- For non-trivial commits, write the message to a temporary file and check its line breaks and
+  wrapping before passing it to `git commit -F`.
