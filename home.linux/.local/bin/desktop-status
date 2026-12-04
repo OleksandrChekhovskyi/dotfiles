@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Plain-text status for i3bar and swaybar."""
+
+from datetime import datetime
+import os
+from pathlib import Path
+import re
+from select import select
+import signal
+import subprocess
+import sys
+import time
+
+
+POWER_SUPPLY = Path("/sys/class/power_supply")
+COMMAND_ENV = {**os.environ, "LC_ALL": "C"}
+POLL_INTERVAL = 3
+
+
+def probe(*args):
+    # Keep command output predictable and don't let a stalled service freeze the clock.
+    try:
+        result = subprocess.run(
+            args, capture_output=True, encoding="utf-8", errors="replace",
+            env=COMMAND_ENV, timeout=1, check=True,
+        )
+        return result.stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def read_sysfs(path):
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return ""
+
+
+def batteries(power_supply):
+    for device in sorted(power_supply.glob("*")):
+        if (read_sysfs(device / "type") != "Battery"
+                or read_sysfs(device / "scope") == "Device"
+                or read_sysfs(device / "present") == "0"):
+            continue
+        capacity = read_sysfs(device / "capacity")
+        if not capacity.isdecimal():
+            continue
+        state = read_sysfs(device / "status")
+        marker = "⚡" if state == "Charging" else "🔋"
+        low = "!" if state == "Discharging" and int(capacity) <= 15 else ""
+        yield f"{marker} {capacity}%{low}"
+
+
+def volume():
+    output = probe("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
+    match = re.fullmatch(r"Volume: (\d+(?:\.\d+)?)( \[MUTED\])?", output.strip())
+    if match:
+        return "🔇" if match[2] else f"🔊 {round(float(match[1]) * 100)}%"
+
+
+def network():
+    links = set(probe("nmcli", "-g", "TYPE,STATE", "device", "status").splitlines())
+    for kind, label in (("ethernet", "Ethernet"), ("wifi", "Wi-Fi")):
+        if {f"{kind}:connected", f"{kind}:connected (externally)"} & links:
+            return label
+    if any(link.startswith(("ethernet:", "wifi:")) and not link.endswith(":unmanaged")
+           for link in links):
+        return "No Wi-Fi/LAN"
+
+
+def bluetooth():
+    output = probe("bluetoothctl", "devices", "Connected")
+    count = sum(line.startswith("Device ") for line in output.splitlines())
+    if count:
+        return f"BT {count}"
+
+
+def desktop_details():
+    return list(batteries(POWER_SUPPLY)), network(), bluetooth()
+
+
+def status_line(details=None):
+    battery, link, bt = desktop_details() if details is None else details
+    now = datetime.now()
+    segments = [*battery, volume(), link, bt, f"{now:%Y-%m-%d} {now.hour}:{now:%M}"]
+    return "  │  ".join(segment for segment in segments if segment)
+
+
+def show(details=None):
+    os.write(sys.stdout.fileno(), (status_line(details) + "\n").encode("utf-8"))
+
+
+def follow():
+    audio = None
+    try:
+        while True:
+            if audio is None:
+                # Optional: without a Pulse server, keep the regular polling fallback.
+                try:
+                    audio = subprocess.Popen(
+                        ["pactl", "subscribe"], stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL, env=COMMAND_ENV,
+                    )
+                except OSError:
+                    pass
+                pending = b""
+
+            details = desktop_details()
+            show(details)
+            deadline = time.monotonic() + POLL_INTERVAL
+            while audio is not None:
+                stream = audio.stdout
+                assert stream is not None  # The subscriber always starts with stdout=PIPE.
+                timeout = deadline - time.monotonic()
+                if timeout <= 0 or not select([stream], [], [], timeout)[0]:
+                    break
+                chunk = os.read(stream.fileno(), 4096)
+                if not chunk:
+                    stream.close()
+                    audio.wait()
+                    audio = None
+                    break
+                events, _, pending = (pending + chunk).rpartition(b"\n")
+                # Ignore per-app and client events; only the default sink is displayed.
+                if b" on sink #" in events or b" on server #" in events:
+                    show(details)
+            if audio is None:
+                time.sleep(max(0, deadline - time.monotonic()))
+    finally:
+        if audio is not None:
+            audio.kill()
+            if audio.stdout is not None:
+                audio.stdout.close()
+            audio.wait()
+
+
+def stop(_signal, _frame):
+    raise SystemExit
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, stop)
+    try:
+        args = sys.argv[1:]
+        if args == ["--once"]:
+            show()
+        elif args in ([], ["--follow"]):
+            follow()
+        else:
+            sys.exit("Usage: desktop-status [--once|--follow]")
+    except (BrokenPipeError, KeyboardInterrupt):
+        pass

@@ -122,7 +122,9 @@ bindsym Print exec --no-startup-id scrot
 # Bar
 bar {
     position top
-    status_command while date +'%Y-%m-%d %X'; do sleep 1; done
+    status_command exec desktop-status --follow
+    # Inset the clock without shrinking the tray icons. Order: top right bottom left.
+    padding 0 6px 0 0
 
     colors {
         statusline #ffffff
