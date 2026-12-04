@@ -1,0 +1,127 @@
+# X11 counterpart to the Sway config.
+set $mod Mod4
+set $term alacritty-window
+font pango:monospace 8
+
+# Keyboard
+exec --no-startup-id setxkbmap -layout us,ru,ua -option grp:caps_toggle
+
+# Unlike Sway, i3 has no --to-code. Use Xorg evdev keycodes for letter bindings
+# so they stay on the US key positions when the layout changes.
+set $left 43
+set $down 44
+set $up 45
+set $right 46
+
+# Session shortcuts (q: close, d: launcher, c: reload, e: exit)
+bindsym $mod+Return exec --no-startup-id $term
+bindcode $mod+Shift+24 kill
+bindcode $mod+40 exec --no-startup-id rofi -show drun -show-icons -terminal $term
+floating_modifier $mod
+bindcode $mod+Shift+54 reload
+bindcode $mod+Shift+26 exec --no-startup-id i3-nagbar -t warning \
+    -m 'Exit i3 and end this X11 session?' -B 'Yes, exit i3' 'i3-msg exit'
+
+# Focus and movement
+bindcode $mod+$left focus left
+bindcode $mod+$down focus down
+bindcode $mod+$up focus up
+bindcode $mod+$right focus right
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+
+bindcode $mod+Shift+$left move left
+bindcode $mod+Shift+$down move down
+bindcode $mod+Shift+$up move up
+bindcode $mod+Shift+$right move right
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+# Workspaces
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+6 workspace number 6
+bindsym $mod+7 workspace number 7
+bindsym $mod+8 workspace number 8
+bindsym $mod+9 workspace number 9
+bindsym $mod+0 workspace number 10
+
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5
+bindsym $mod+Shift+6 move container to workspace number 6
+bindsym $mod+Shift+7 move container to workspace number 7
+bindsym $mod+Shift+8 move container to workspace number 8
+bindsym $mod+Shift+9 move container to workspace number 9
+bindsym $mod+Shift+0 move container to workspace number 10
+
+# Layout and scratchpad (b/v: split, s/w/e: layout, f: fullscreen, a: parent)
+bindcode $mod+56 split h
+bindcode $mod+55 split v
+bindcode $mod+39 layout stacking
+bindcode $mod+25 layout tabbed
+bindcode $mod+26 layout toggle split
+bindcode $mod+41 fullscreen toggle
+bindsym $mod+Shift+space floating toggle
+bindsym $mod+space focus mode_toggle
+bindcode $mod+38 focus parent
+bindsym $mod+Shift+minus move scratchpad
+bindsym $mod+minus scratchpad show
+
+# Resize mode (r)
+mode "resize" {
+    bindcode $left resize shrink width 10 px or 10 ppt
+    bindcode $down resize grow height 10 px or 10 ppt
+    bindcode $up resize shrink height 10 px or 10 ppt
+    bindcode $right resize grow width 10 px or 10 ppt
+    bindsym Left resize shrink width 10 px or 10 ppt
+    bindsym Down resize grow height 10 px or 10 ppt
+    bindsym Up resize shrink height 10 px or 10 ppt
+    bindsym Right resize grow width 10 px or 10 ppt
+
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+bindcode $mod+27 mode "resize"
+
+# Media keys and screenshots
+bindsym XF86AudioMute exec --no-startup-id wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+bindsym XF86AudioLowerVolume exec --no-startup-id wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+bindsym XF86AudioRaiseVolume exec --no-startup-id wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
+bindsym XF86AudioMicMute exec --no-startup-id wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+
+bindsym XF86AudioPlay exec --no-startup-id playerctl play-pause
+bindsym XF86AudioPause exec --no-startup-id playerctl play-pause
+bindsym XF86AudioPrev exec --no-startup-id playerctl previous
+bindsym XF86AudioNext exec --no-startup-id playerctl next
+bindsym XF86AudioStop exec --no-startup-id playerctl stop
+
+# Use the kernel's panel backlight, not RandR's software dimming.
+bindsym XF86MonBrightnessDown exec --no-startup-id brightnessctl --class=backlight set 5%-
+bindsym XF86MonBrightnessUp exec --no-startup-id brightnessctl --class=backlight set 5%+
+
+bindsym Print exec --no-startup-id scrot
+
+# Bar
+bar {
+    position top
+    status_command while date +'%Y-%m-%d %X'; do sleep 1; done
+
+    colors {
+        statusline #ffffff
+        background #323232
+        inactive_workspace #323232 #323232 #aaaaaa
+    }
+}
+
+# Optional machine-local additions (e.g. xrandr output setup).
+include ~/.config/i3/local.conf

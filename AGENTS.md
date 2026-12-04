@@ -43,6 +43,9 @@ or broad `pkill` / `killall` commands that could terminate their sessions or you
 ## Conventions
 
 - Keep source files and Markdown prose approximately under 100 columns.
-- Keep docs concise: setup and usage in `README.md`, agent workflows and checks here.
+- Keep `README.md` focused on repo-wide setup and usage. Document individual settings in their
+  config files when needed.
+- Keep Sway (Wayland) and i3 (X11) shortcuts and behavior aligned where practical. When changing
+  one, check the other, but don't force parity for platform-specific features.
 - Keep machine-specific paths and secrets in `~/.profile.local`, never in tracked files.
 - `install.sh` is idempotent; re-running it skips already-correct symlinks.

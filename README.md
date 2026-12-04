@@ -126,8 +126,9 @@ Common values include blue (`1;34`), magenta (`1;35`), and cyan (`1;36`). Export
 variables are inherited by child processes; system services need environment configuration through
 their service manager instead.
 
-On Linux, put machine-specific Sway settings, such as monitor layout, in
-`~/.config/sway/local.conf`. Sway loads it last if it exists; it stays outside the repo.
+On Linux, put machine-specific settings, such as monitor layout, in
+`~/.config/sway/local.conf` or `~/.config/i3/local.conf` (for example, to run `xrandr` on X11).
+Each window manager loads its own file last if it exists; both stay outside the repo.
 
 ## Agent skills
 
