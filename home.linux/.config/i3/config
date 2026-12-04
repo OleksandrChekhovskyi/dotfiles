@@ -23,6 +23,7 @@ bindcode $mod+Shift+26 exec --no-startup-id i3-nagbar -t warning \
     -m 'Exit i3 and end this X11 session?' -B 'Yes, exit i3' 'i3-msg exit'
 
 # Focus and movement
+focus_follows_mouse no
 bindcode $mod+$left focus left
 bindcode $mod+$down focus down
 bindcode $mod+$up focus up

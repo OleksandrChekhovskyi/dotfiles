@@ -33,6 +33,7 @@ bindsym --to-code $mod+Shift+e exec swaynag -t warning \
     -B 'Yes, exit sway' 'swaymsg exit'
 
 # Focus and movement
+focus_follows_mouse no
 bindsym --to-code $mod+$left focus left
 bindsym --to-code $mod+$down focus down
 bindsym --to-code $mod+$up focus up
