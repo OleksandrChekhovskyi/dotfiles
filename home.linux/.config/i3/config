@@ -16,7 +16,8 @@ set $right 46
 # Session shortcuts (q: close, d: launcher, c: reload, e: exit)
 bindsym $mod+Return exec --no-startup-id $term
 bindcode $mod+Shift+24 kill
-bindcode $mod+40 exec --no-startup-id rofi -show drun -show-icons -terminal $term
+# Use the X server's screen DPI instead of rofi's 96 DPI default.
+bindcode $mod+40 exec --no-startup-id rofi -show drun -show-icons -terminal $term -dpi 0
 floating_modifier $mod
 bindcode $mod+Shift+54 reload
 bindcode $mod+Shift+26 exec --no-startup-id i3-nagbar -t warning \

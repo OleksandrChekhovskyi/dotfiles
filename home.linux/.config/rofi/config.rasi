@@ -1,0 +1,38 @@
+configuration {
+    font: "mono 10";
+}
+
+@theme "Arc-Dark"
+
+// Keep padding and spacing proportional to the scaled text and icons.
+window {
+    padding: 0.4em;
+}
+
+inputbar {
+    padding: 0.2em;
+}
+
+listview {
+    padding: 0.15em 0 0;
+    spacing: 0;
+}
+
+element {
+    padding: 0.15em;
+    spacing: 0.4em;
+}
+
+// Paint the translucent stripe once, on the row rather than again behind the text.
+element-text {
+    background-color: transparent;
+}
+
+// Arc-Dark leaves icons at the widget's fixed 16px fallback.
+element-icon {
+    size: 1em;
+}
+
+scrollbar {
+    handle-width: 0.25em;
+}
