@@ -48,18 +48,16 @@ class BatteryTest(unittest.TestCase):
 
     def test_linux_states(self) -> None:
         self.battery(type="Battery", capacity=78, status="Charging")
-        for state, label in [("Charging", "charging"), ("Discharging", "discharging"),
-                             ("Full", "full"), ("Not charging", "plugged in"),
-                             ("Unknown", "")]:
+        for state, sign in [("Charging", "+"), ("Discharging", "-"), ("Full", ""),
+                            ("Not charging", ""), ("Unknown", "")]:
             with self.subTest(state=state):
                 (self.sysfs / "BAT0/status").write_text(state)
-                suffix = " " + label if label else ""
-                self.assertEqual(self.output(), f"BAT 78%{suffix}   ")
+                self.assertEqual(self.output(), f"BAT 78%{sign}   ")
 
     def test_linux_multiple_batteries(self) -> None:
         self.battery(type="Battery", capacity=78, status="Discharging")
         self.battery("BAT1", type="Battery", capacity=95, status="Full")
-        self.assertEqual(self.output(), "BAT 78% discharging   BAT 95% full   ")
+        self.assertEqual(self.output(), "BAT 78%-   BAT 95%   ")
 
     def test_linux_ignores_peripherals_absent_and_invalid_batteries(self) -> None:
         self.battery("mouse", type="Battery", scope="Device", capacity=80)
@@ -72,13 +70,13 @@ class BatteryTest(unittest.TestCase):
 
     def test_macos_states(self) -> None:
         self.mock("uname", "printf '%s\\n' Darwin\n")
-        for state, label in [("charging", "charging"), ("discharging", "discharging"),
-                             ("charged", "full"), ("AC attached", "plugged in")]:
+        for state, sign in [("charging", "+"), ("finishing charge", "+"),
+                            ("discharging", "-"), ("charged", ""), ("AC attached", "")]:
             with self.subTest(state=state):
                 self.mock("pmset", "cat <<'EOF'\nNow drawing from 'AC Power'\n"
                           f" -InternalBattery-0 (id=123)\t78%; {state}; "
                           "0:42 remaining present: true\nEOF\n")
-                self.assertEqual(self.output(), f"BAT 78% {label}   ")
+                self.assertEqual(self.output(), f"BAT 78%{sign}   ")
 
     def test_macos_no_battery(self) -> None:
         self.mock("uname", "printf '%s\\n' Darwin\n")
