@@ -20,6 +20,14 @@ input type:keyboard {
     xkb_options grp:caps_toggle
 }
 
+# Touchpad
+# Tap-and-drag is disabled so taps click without waiting for a possible drag;
+# drag with a physical click instead.
+input type:touchpad {
+    tap enabled
+    drag disabled
+}
+
 # Session shortcuts
 # --to-code keeps letter shortcuts on US key positions in all layouts.
 bindsym $mod+Return exec $term

@@ -6,6 +6,13 @@ font pango:monospace 8
 # Keyboard
 exec --no-startup-id setxkbmap -layout us,ru,ua -option grp:caps_toggle
 
+# Touchpad: enable tap to click on libinput devices that support it (needs xinput).
+# Tap-and-drag is disabled so taps click without waiting for a possible drag;
+# drag with a physical click instead.
+exec --no-startup-id sh -c 'for id in $(xinput list --id-only); do \
+    xinput set-prop "$id" "libinput Tapping Enabled" 1 2>/dev/null; \
+    xinput set-prop "$id" "libinput Tapping Drag Enabled" 0 2>/dev/null; done'
+
 # Unlike Sway, i3 has no --to-code. Use Xorg evdev keycodes for letter bindings
 # so they stay on the US key positions when the layout changes.
 set $left 43
