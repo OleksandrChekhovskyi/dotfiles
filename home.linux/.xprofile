@@ -1,0 +1,4 @@
+# X11 session environment, sourced by the login manager and by ~/.xinitrc.
+
+# Use XInput2 in Firefox for smooth and touchpad scrolling under X11.
+export MOZ_USE_XINPUT2=1
