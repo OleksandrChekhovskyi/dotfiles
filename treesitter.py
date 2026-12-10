@@ -50,6 +50,7 @@ def run(command: list[str], cwd: Path | None = None, env: dict[str, str] | None 
         cwd=cwd,
         text=True,
         capture_output=True,
+        check=False,
         env={**os.environ, **(env or {})} if env else None,
     )
     if result.returncode:
@@ -92,6 +93,7 @@ def parser_table(source: Path) -> tuple[int, dict[str, Any]]:
             ["nvim", "--clean", "--headless", "-l", script.name, str(table)],
             text=True,
             capture_output=True,
+            check=False,
         )
     if result.returncode:
         raise ValueError(f"could not read {table}: {result.stderr.strip()}")

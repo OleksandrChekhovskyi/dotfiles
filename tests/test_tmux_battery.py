@@ -8,7 +8,6 @@ import subprocess
 import tempfile
 import unittest
 
-
 SCRIPT = Path(__file__).resolve().parents[1] / "home/.config/tmux/battery.sh"
 
 
@@ -42,6 +41,7 @@ class BatteryTest(unittest.TestCase):
             ["sh", str(self.script)],
             text=True,
             capture_output=True,
+            check=False,
             env=os.environ | {"PATH": f"{self.root}{os.pathsep}{os.environ['PATH']}"},
         )
         self.assertEqual(result.returncode, 0, result.stderr)

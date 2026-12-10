@@ -1,0 +1,19 @@
+[environment]
+# The same floor as ruff.toml's target-version.
+python-version = "3.11"
+
+[src]
+# Unlike ruff's, ty's patterns are anchored at the root, so *.py alone would skip subdirectories.
+# Python commands without a .py extension are listed as in ruff.toml.
+include = [
+    "**/*.py",
+    "home.linux/.local/bin/desktop-status",
+    "home.linux/.local/bin/sway-brightness",
+]
+
+[rules]
+# Bare generics such as `dict` or `Popen` hide their element types from every use.
+missing-type-argument = "error"
+
+[terminal]
+error-on-warning = true

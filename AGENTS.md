@@ -29,8 +29,14 @@ Personal dotfiles managed via symlinks.
 ## Testing
 
 ```sh
-python3 -m unittest discover -s tests -v
+make          # lint, then tests
+make tests    # python3 -m unittest discover -s tests
+make lint     # ruff format --check, ruff check, ty check
 ```
+
+`make lint` skips ruff or ty with a warning where it is not installed. Its rules live in
+`ruff.toml` and `ty.toml`; run `ruff format` on Python files you touch. Python commands without a
+`.py` extension, such as `home.linux/.local/bin/desktop-status`, must be listed in both files.
 
 The Python tests use temporary local Git repositories and stub checkouts, never the network or
 installed plugins and parsers.
@@ -43,6 +49,7 @@ or broad `pkill` / `killall` commands that could terminate their sessions or you
 ## Conventions
 
 - Keep source files and Markdown prose approximately under 100 columns.
+- Follow [docs/code-style.md](docs/code-style.md) for naming, structure, and comments.
 - Keep `README.md` a short tour of workflows worth borrowing. Keep repo-wide setup and usage in
   `docs/setup.md`, and document individual settings in their config files when needed.
 - Keep Sway (Wayland) and i3 (X11) shortcuts and behavior aligned where practical. When changing

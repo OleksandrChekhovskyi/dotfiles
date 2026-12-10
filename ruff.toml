@@ -1,0 +1,39 @@
+# Rules catch bugs and keep the code uniform. Families that mostly flag deliberate choices in small
+# scripts (print, magic values, argument counts, pathlib, bandit's subprocess warnings) stay off.
+
+# Python files without a .py extension are commands on PATH; list each one here and in ty.toml.
+include = [
+    "*.py",
+    "home.linux/.local/bin/desktop-status",
+    "home.linux/.local/bin/sway-brightness",
+]
+line-length = 100
+# The oldest Python the scripts run on, as their docstrings state.
+target-version = "py311"
+
+[lint]
+select = [
+    "E",       # pycodestyle errors, including lines over line-length
+    "W",       # pycodestyle warnings
+    "F",       # pyflakes: undefined and unused names
+    "I",       # import order
+    "N",       # PEP 8 naming
+    "UP",      # newer syntax the target version allows
+    "ANN",     # annotated signatures, so ty checks every call
+    "B",       # bugbear: likely bugs
+    "C4",      # needless comprehensions and collection calls
+    "EXE",     # shebangs agree with the executable bit
+    "ISC",     # implicit string concatenation
+    "PGH",     # suppressions name the rule they suppress
+    "PIE",     # unnecessary statements
+    "PLW1510", # subprocess.run states whether a failure raises
+    "RUF",     # ruff's own checks
+    "T10",     # leftover debugger calls
+]
+ignore = [
+    "ANN401", # Any is the honest type for parsed JSON
+]
+
+[lint.isort]
+# `from x import y` sorts among plain imports by module name rather than after them.
+force-sort-within-sections = true

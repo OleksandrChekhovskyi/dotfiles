@@ -9,13 +9,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-
 SCRIPT = Path(__file__).resolve().parents[1] / "home.linux/.local/bin/desktop-status"
 STATUS_LINE = runpy.run_path(str(SCRIPT))["status_line"]
 
 
 class DesktopStatusTest(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.supply = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.now = datetime(2026, 1, 2, 9, 5)
         self.enterContext(
@@ -27,26 +26,26 @@ class DesktopStatusTest(unittest.TestCase):
                 },
             )
         )
-        self.outputs = {}
+        self.outputs: dict[str, str | Exception] = {}
         self.mock_run = self.enterContext(patch("subprocess.run", side_effect=self.probe))
 
-    def probe(self, args, **kwargs):
+    def probe(self, args: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         result = self.outputs.get(args[0], FileNotFoundError(args[0]))
         if isinstance(result, Exception):
             raise result
         return subprocess.CompletedProcess(args, 0, stdout=result)
 
-    def battery(self, name, **attrs):
+    def battery(self, name: str, **attrs: str) -> None:
         device = self.supply / name
         device.mkdir()
         for key, value in {"type": "Battery", **attrs}.items():
             (device / key).write_text(value + "\n")
 
-    def test_clock_only_when_optional_data_is_unavailable(self):
+    def test_clock_only_when_optional_data_is_unavailable(self) -> None:
         self.outputs["wpctl"] = subprocess.TimeoutExpired("wpctl", 1)
         self.assertEqual(STATUS_LINE(), "2026-01-02 9:05")
 
-    def test_laptop_segments(self):
+    def test_laptop_segments(self) -> None:
         self.battery("BAT0", capacity="12", status="Discharging")
         self.battery("BAT1", capacity="0", present="0")
         self.battery("mouse", capacity="52", scope="Device")
@@ -62,7 +61,7 @@ class DesktopStatusTest(unittest.TestCase):
             "🔋 12%!  │  🔊 35%  │  Wi-Fi  │  BT 1  │  2026-01-02 9:05",
         )
 
-    def test_charging_muted_and_ethernet(self):
+    def test_charging_muted_and_ethernet(self) -> None:
         self.battery("BAT0", capacity="53", status="Charging")
         self.now = self.now.replace(hour=18)
         self.outputs.update(
@@ -74,14 +73,14 @@ class DesktopStatusTest(unittest.TestCase):
         )
         self.assertEqual(STATUS_LINE(), "⚡ 53%  │  🔇  │  Ethernet  │  2026-01-02 18:05")
 
-    def test_disconnected_wifi_does_not_count_loopback(self):
+    def test_disconnected_wifi_does_not_count_loopback(self) -> None:
         self.outputs["nmcli"] = "wifi:disconnected\nloopback:connected (externally)\n"
         self.assertEqual(STATUS_LINE(), "No Wi-Fi/LAN  │  2026-01-02 9:05")
 
-    def test_sink_event_refreshes_only_audio_before_the_next_poll(self):
+    def test_sink_event_refreshes_only_audio_before_the_next_poll(self) -> None:
         audio = Mock()
         self.enterContext(patch("subprocess.Popen", return_value=audio))
-        outputs = []
+        outputs: list[str] = []
         self.outputs["wpctl"] = "Volume: 0.35\n"
         self.outputs["nmcli"] = "wifi:connected\n"
         chunks = iter(
@@ -92,7 +91,7 @@ class DesktopStatusTest(unittest.TestCase):
             ]
         )
 
-        def read(*_args):
+        def read(*_args: object) -> bytes:
             self.outputs["wpctl"] = "Volume: 0.40\n"
             return next(chunks)
 
@@ -126,7 +125,7 @@ class DesktopStatusTest(unittest.TestCase):
         audio.kill.assert_called_once()
         audio.wait.assert_called_once()
 
-    def test_missing_pactl_falls_back_to_polling(self):
+    def test_missing_pactl_falls_back_to_polling(self) -> None:
         self.enterContext(patch("subprocess.Popen", side_effect=FileNotFoundError))
         sleep = Mock(side_effect=[None, KeyboardInterrupt])
         show = Mock()

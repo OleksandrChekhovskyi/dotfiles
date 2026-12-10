@@ -66,7 +66,9 @@ class TreesitterTest(unittest.TestCase):
             (self.install / "parser-info" / f"{language}.revision").write_text(revision)
         (self.install / "queries" / language).mkdir(exist_ok=True)
 
-    def run_script(self, *args: str, manifest: Path | None = None) -> subprocess.CompletedProcess:
+    def run_script(
+        self, *args: str, manifest: Path | None = None
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
                 sys.executable,
@@ -79,6 +81,7 @@ class TreesitterTest(unittest.TestCase):
             ],
             text=True,
             capture_output=True,
+            check=False,
             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
         )
 
@@ -199,6 +202,7 @@ class MissingNeovimTest(unittest.TestCase):
                 [sys.executable, str(SCRIPT), "sync"],
                 text=True,
                 capture_output=True,
+                check=False,
                 env={**os.environ, "PATH": empty},
             )
         self.assertEqual(result.returncode, 0, result.stderr)

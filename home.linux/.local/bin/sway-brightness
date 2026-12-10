@@ -9,13 +9,13 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-
+from typing import TextIO
 
 DRM = Path("/sys/class/drm")
 CACHE_SECONDS = 5
 
 
-def ddc_bus(connector):
+def ddc_bus(connector: Path) -> str | None:
     # DisplayPort AUX adapters can be children of the connector instead of the ddc link.
     adapters = list(connector.glob("i2c-*"))
     if not adapters:
@@ -27,17 +27,17 @@ def ddc_bus(connector):
     return None
 
 
-def ddc(targets, *command):
+def ddc(targets: list[tuple[str, ...]], *command: str) -> str:
     for target in targets:
         result = subprocess.run(
-            ["ddcutil", "--terse", *target, *command], capture_output=True, text=True
+            ["ddcutil", "--terse", *target, *command], capture_output=True, text=True, check=False
         )
         if result.returncode == 0:
             return result.stdout
     raise RuntimeError((result.stderr or result.stdout).strip() or "ddcutil failed")
 
 
-def brightness(state, targets, direction):
+def brightness(state: TextIO, targets: list[tuple[str, ...]], direction: int) -> None:
     cached = state.read().split()
     # A failed or interrupted write must not leave a cached level behind.
     state.seek(0)
@@ -51,7 +51,7 @@ def brightness(state, targets, direction):
     except ValueError:
         fields = ddc(targets, "getvcp", "10").split()
         if len(fields) != 5 or fields[:3] != ["VCP", "10", "C"]:
-            raise RuntimeError("monitor did not report a continuous brightness value")
+            raise RuntimeError("monitor did not report a continuous brightness value") from None
         level, maximum = map(int, fields[3:])
         timestamp = time.monotonic()
     if not 0 <= level <= maximum or maximum == 0:
@@ -65,7 +65,7 @@ def brightness(state, targets, direction):
     state.write(f"{timestamp} {target} {maximum}\n")
 
 
-def main():
+def main() -> None:
     steps = {"up": 1, "down": -1}
     if len(sys.argv) != 2 or sys.argv[1] not in steps:
         sys.exit("Usage: sway-brightness up|down")
@@ -93,8 +93,10 @@ def main():
     if len(edid) < 128:
         raise RuntimeError(f"no monitor EDID found for {output}")
 
+    targets: list[tuple[str, ...]] = []
     bus = ddc_bus(connector)
-    targets = [("--bus", bus, "--skip-ddc-checks")] if bus is not None else []
+    if bus is not None:
+        targets.append(("--bus", bus, "--skip-ddc-checks"))
     targets.append(("--edid", edid[:128].hex()))
     identity = hashlib.sha256(connector.name.encode() + b"\0" + edid).hexdigest()
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])

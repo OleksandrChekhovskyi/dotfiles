@@ -20,6 +20,7 @@ dependencies must be listed; treesitter.py builds Neovim's parsers.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Generator
 from contextlib import contextmanager
 import fcntl
 import json
@@ -30,7 +31,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Any, Iterator
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
@@ -75,6 +76,7 @@ def git(*args: str, cwd: Path | None = None) -> str:
         cwd=cwd,
         text=True,
         capture_output=True,
+        check=False,
         env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
     )
     if result.returncode:
@@ -137,7 +139,7 @@ def manifest(path: Path) -> dict[str, Any]:
 
 
 @contextmanager
-def process_lock(path: Path) -> Iterator[None]:
+def process_lock(path: Path) -> Generator[None]:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as file:
         try:
@@ -256,6 +258,7 @@ def helptags(path: Path, editor: str) -> None:
         ],
         env={**os.environ, "DOTFILES_PLUGIN_DOC": str(doc)},
         capture_output=True,
+        check=False,
         text=True,
     )
     if result.returncode:

@@ -1,0 +1,5 @@
+# Formatting-only commits. GitHub's blame view skips them; so does `git blame` once
+# `git config blame.ignoreRevsFile .git-blame-ignore-revs` is set in a clone.
+
+# Formatted Python with ruff.
+2f610810d411e159f2b0800254b7232212008938

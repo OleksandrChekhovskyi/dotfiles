@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Plain-text status for i3bar and swaybar."""
 
+from collections.abc import Iterator
 from datetime import datetime
 import os
 from pathlib import Path
@@ -10,14 +11,17 @@ import signal
 import subprocess
 import sys
 import time
-
+from types import FrameType
 
 POWER_SUPPLY = Path("/sys/class/power_supply")
 COMMAND_ENV = {**os.environ, "LC_ALL": "C"}
 POLL_INTERVAL = 3
 
+# Battery, network, and Bluetooth segments, read once per poll; volume is read on every redraw.
+Details = tuple[list[str], str | None, str | None]
 
-def probe(*args):
+
+def probe(*args: str) -> str:
     # Keep command output predictable and don't let a stalled service freeze the clock.
     try:
         result = subprocess.run(
@@ -34,14 +38,14 @@ def probe(*args):
         return ""
 
 
-def read_sysfs(path):
+def read_sysfs(path: Path) -> str:
     try:
         return path.read_text().strip()
     except OSError:
         return ""
 
 
-def batteries(power_supply):
+def batteries(power_supply: Path) -> Iterator[str]:
     for device in sorted(power_supply.glob("*")):
         if (
             read_sysfs(device / "type") != "Battery"
@@ -58,14 +62,14 @@ def batteries(power_supply):
         yield f"{marker} {capacity}%{low}"
 
 
-def volume():
+def volume() -> str | None:
     output = probe("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
     match = re.fullmatch(r"Volume: (\d+(?:\.\d+)?)( \[MUTED\])?", output.strip())
     if match:
         return "🔇" if match[2] else f"🔊 {round(float(match[1]) * 100)}%"
 
 
-def network():
+def network() -> str | None:
     links = set(probe("nmcli", "-g", "TYPE,STATE", "device", "status").splitlines())
     for kind, label in (("ethernet", "Ethernet"), ("wifi", "Wi-Fi")):
         if {f"{kind}:connected", f"{kind}:connected (externally)"} & links:
@@ -77,29 +81,29 @@ def network():
         return "No Wi-Fi/LAN"
 
 
-def bluetooth():
+def bluetooth() -> str | None:
     output = probe("bluetoothctl", "devices", "Connected")
     count = sum(line.startswith("Device ") for line in output.splitlines())
     if count:
         return f"BT {count}"
 
 
-def desktop_details():
+def desktop_details() -> Details:
     return list(batteries(POWER_SUPPLY)), network(), bluetooth()
 
 
-def status_line(details=None):
+def status_line(details: Details | None = None) -> str:
     battery, link, bt = desktop_details() if details is None else details
     now = datetime.now()
     segments = [*battery, volume(), link, bt, f"{now:%Y-%m-%d} {now.hour}:{now:%M}"]
     return "  │  ".join(segment for segment in segments if segment)
 
 
-def show(details=None):
+def show(details: Details | None = None) -> None:
     os.write(sys.stdout.fileno(), (status_line(details) + "\n").encode("utf-8"))
 
 
-def follow():
+def follow() -> None:
     audio = None
     try:
         while True:
@@ -145,7 +149,7 @@ def follow():
             audio.wait()
 
 
-def stop(_signal, _frame):
+def stop(_signal: int, _frame: FrameType | None) -> None:
     raise SystemExit
 
 

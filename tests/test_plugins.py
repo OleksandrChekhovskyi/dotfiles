@@ -5,11 +5,12 @@ from __future__ import annotations
 import fcntl
 import json
 import os
-import shutil
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
+from typing import Any
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "plugins.py"
@@ -30,7 +31,8 @@ class PluginsTest(unittest.TestCase):
         self.state = self.root / "state"
         self.lock = self.root / "plugins.lock"
         self.manifest = self.root / "plugins.json"
-        self.groups = {
+        # Parsed JSON, which some tests deliberately make malformed.
+        self.groups: dict[str, Any] = {
             "vim": {
                 "target": str(self.target),
                 "repos": {"sample": {"url": str(self.remote), "ref": "refs/heads/main"}},
@@ -70,6 +72,7 @@ class PluginsTest(unittest.TestCase):
             ],
             text=True,
             capture_output=True,
+            check=False,
             env={**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull},
         )
         self.assertEqual(result.returncode, 0 if ok else 1, result.stdout + result.stderr)
