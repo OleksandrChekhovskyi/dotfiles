@@ -32,12 +32,14 @@ Run the reviewer from the repository root as a new process each round, so it rev
 context:
 
 ```sh
-hax --preset sol -p "do a code review of commit <sha>"
+hax --preset sol -p "Do a code review of commit <sha>."
 ```
 
-- Name the target, as in `do a code review of commit <sha>`, `of commits <base>..<head>`, or `of
+- Name the target, as in `Do a code review of commit <sha>.`, `of commits <base>..<head>`, or `of
   the uncommitted changes`, then add the user's focus and the findings already settled. Name
-  commits by SHA, since amending moves "last commit".
+  commits by SHA, since amending moves "last commit". Add nothing else: hax reads the project's
+  `AGENTS.md` and the reviewer reads the change itself, so restating conventions, test commands,
+  or what the change does only repeats them or steers the review.
 - `-p` prints only the final answer on stdout. A review can take many minutes, longer than some
   harnesses let a foreground command run: launch it the way your harness handles slow commands,
   in the background where a foreground call would be killed.
