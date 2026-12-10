@@ -56,7 +56,7 @@ vim.opt.undofile = true
 -- Mouse
 vim.opt.mouse = "a"
 
--- Auto-reload files changed outside Neovim (e.g. by external coding agents)
+-- Reload files changed outside Neovim, e.g. by coding agents. Nvim watches each buffer's file.
 vim.opt.autoread = true
 
 -- Spell
@@ -112,17 +112,14 @@ end
 --------------------------------------------------------------------------------
 -- Statusline and messages
 --------------------------------------------------------------------------------
--- With cmdheight=0, typing : raises 'cmdheight' to 1 while the cmdline is open, which
--- moves the statusline up a row; UI2 has no overlay cmdline.
+-- With cmdheight=0, the UI2 cmdline covers the statusline while it is open.
 vim.opt.laststatus = 3
 vim.opt.cmdheight = 0
 
 -- Messages go to a float above the statusline rather than growing the cmdline, shell
--- output to the pager. Nvim 0.12 reads msg.target, 0.13 reads targets.default. 0.13
--- rejects the 0.12 timeout keys, so the timeouts stay at their defaults.
+-- output to the pager.
 require("vim._core.ui2").enable({
   msg = {
-    target = "msg",
     targets = {
       default = "msg",
       shell_cmd = "pager",
@@ -239,6 +236,32 @@ vim.api.nvim_create_autocmd("BufEnter", {
   end,
 })
 
+-- Cursors other than the primary, kept as extmarks, and whether motions move them all
+-- ('follow'), which Q and v_Q switch silently.
+local multicursor_ns = vim.api.nvim_create_namespace("nvim.multicursor")
+local function statusline_multicursor()
+  local count = #vim.api.nvim_buf_get_extmarks(0, multicursor_ns, 0, -1, {})
+  if count == 0 then
+    return ""
+  end
+  local text = count .. (count == 1 and " cursor" or " cursors")
+  return "%#StatusLineMulticursor#" .. text .. (vim.bo.follow and " (follow)" or "") .. "%*"
+end
+
+-- Placing a cursor triggers no statusline redraw. CmdAtom fires after every motion too, so
+-- redraw only on a change.
+local multicursor_shown = ""
+vim.api.nvim_create_autocmd("CmdAtom", {
+  group = vim.api.nvim_create_augroup("nvim-statusline-multicursor", { clear = true }),
+  callback = function()
+    local shown = statusline_multicursor()
+    if shown ~= multicursor_shown then
+      multicursor_shown = shown
+      vim.cmd.redrawstatus()
+    end
+  end,
+})
+
 -- Added, changed, and removed line counts from gitsigns, in its dimmed sign colors.
 local function statusline_diff()
   local status = vim.b.gitsigns_status_dict
@@ -277,14 +300,13 @@ end
 -- included. Special buffers show their raw names, which already say what they are:
 -- term:// with the directory and command, diffview:// with the revision and path.
 function _G.Statusline()
-  local recording = vim.fn.reg_recording()
   return statusline_join({
     statusline_mode(),
     statusline_branch(),
     -- The %( %) group drops its leading space when there are no flags.
     "%<" .. statusline_icon() .. "%f%( %h%w%m%r%)" .. statusline_exit_code(),
   }) .. "%=" .. statusline_join({
-    recording ~= "" and ("%#StatusLineRecording#@" .. recording .. "%*") or "",
+    statusline_multicursor(),
     statusline_search_count(),
     vim.diagnostic.status(),
     statusline_diff(),
@@ -316,7 +338,7 @@ local function in_comment_or_string()
   if col < 0 then
     return false
   end
-  local ok, captures = pcall(vim.treesitter.get_captures_at_pos, 0, row - 1, col)
+  local ok, captures = pcall(vim.treesitter.get_captures, 0, { row - 1, col })
   if not ok or not captures then
     return false
   end
@@ -414,7 +436,7 @@ require("catppuccin").setup({
       StatusLineTerminal = { fg = colors.teal, bg = tint(colors.teal, 0.22) },
       -- A hue no mode badge or diff sign uses, dimmed to keep the file name primary.
       StatusLineBranch = { fg = tint(colors.lavender, 0.75) },
-      StatusLineRecording = { fg = colors.red },
+      StatusLineMulticursor = { fg = colors.pink },
       -- Softer diff backgrounds keep syntax colors readable; DiffText marks the changed words.
       -- Yellow blended into the bluish base turns brown and close to red, so the change
       -- colors are picked directly with an OKLCH hue of about 92-95.
@@ -1194,11 +1216,17 @@ local map = vim.keymap.set
 
 -- General
 map({ "n", "i" }, "<C-s>", "<cmd>w<cr><esc>", { desc = "Save file" })
--- Clearing the highlight does not redraw the statusline search count on its own.
-map("n", "<Esc>", "<cmd>nohlsearch<bar>redrawstatus<cr>", { desc = "Clear search highlight" })
+-- Clearing the highlight does not redraw the statusline search count on its own. Clearing
+-- multicursors is the default CTRL-L's job, but <C-l> moves between windows here.
+map("n", "<Esc>", function()
+  vim.cmd.nohlsearch()
+  vim.api.nvim_buf_clear_namespace(0, multicursor_ns, 0, -1)
+  vim.cmd.redrawstatus()
+end, { desc = "Clear search highlight and multicursors" })
 map("n", "<leader>q", "<cmd>qa<cr>", { desc = "Quit all" })
 map("n", "<leader>us", "<cmd>setlocal spell! spell?<cr>", { desc = "Toggle spell check" })
 map("n", "<leader>uw", "<cmd>setlocal wrap! wrap?<cr>", { desc = "Toggle word wrap" })
+map("n", "<leader>uf", "<cmd>setlocal follow! follow?<cr>", { desc = "Toggle multicursor follow" })
 -- A plain "<gv" flickers the cursorline: Nvim redraws between the keys of a
 -- mapping, in the Normal mode between < and gv. One :normal! runs both without.
 map("x", "<", function()
@@ -1208,12 +1236,10 @@ map("x", ">", function()
   vim.cmd("normal! " .. vim.v.count1 .. ">gv")
 end, { desc = "Indent right (keep selection)" })
 
--- A stray q must not start recording, and nothing else may start with q: a
--- mapping like q: would make every buffer-local close below wait out
--- 'timeoutlen', so the cmdline window stays on 'cedit' (CTRL-F). Recording goes
--- to <leader>Q, since Nvim 0.13 gives Q and gQ to multicursor.
+-- q only closes things and never records macros. Nothing else may start with q: a mapping
+-- like q: would make every buffer-local close below wait out 'timeoutlen', so the cmdline
+-- window stays on 'cedit' (CTRL-F). The shadowed q= (multicursor follow) is <leader>uf.
 map("n", "q", "<Nop>", { desc = "Unused (q closes windows)" })
-map("n", "<leader>Q", "q", { desc = "Record macro into register" })
 
 -- cutlass takes m for cut, so marks move here. Nothing else may start with gm,
 -- or every mark would wait out 'timeoutlen'.
@@ -1503,21 +1529,10 @@ vim.api.nvim_create_autocmd("BufHidden", {
   end,
 })
 
--- Auto-reload buffers when external changes are detected.
--- autoread alone only reloads on :commands; checktime is needed to actually poll.
-vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter" }, {
-  group = vim.api.nvim_create_augroup("nvim-auto-reload", { clear = true }),
-  callback = function()
-    if vim.fn.mode() ~= "c" then
-      vim.cmd("checktime")
-    end
-  end,
-})
-
 -- Highlight on yank
 vim.api.nvim_create_autocmd("TextYankPost", {
   group = vim.api.nvim_create_augroup("nvim-highlight-yank", { clear = true }),
   callback = function()
-    vim.hl.on_yank({ higroup = "YankHighlight" })
+    vim.hl.hl_op({ higroup = "YankHighlight" })
   end,
 })
