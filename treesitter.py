@@ -1,27 +1,13 @@
 #!/usr/bin/env python3
 """Build pinned Tree-sitter parsers and queries for Neovim (Python 3.11+, Unix).
 
-Requires Neovim, the tree-sitter CLI, curl, and tar; without Neovim on PATH every command
-prints that it skipped and exits successfully. treesitter.json names the languages to
-build, the install directory, and the nvim-treesitter checkout to read. That checkout supplies
-both the grammar revisions and the query files, so plugins.lock pins them transitively; run a
-sync after bumping nvim-treesitter, since parsers do not follow it on their own.
+Requires Neovim, the tree-sitter CLI, curl, and tar; without Neovim it does nothing.
+treesitter.json lists the languages to build. Grammar revisions and queries come from the
+nvim-treesitter checkout that plugins.lock pins, so sync again after bumping it.
 
-Add or remove a language by editing "languages" and running sync. Languages named by an entry's
-"requires" are pulled in automatically to supply the query sets that others inherit, such as
-ecma for typescript. Grammars without a pinned revision are refused, as are install options
-this script does not implement, so a change upstream fails loudly instead of quietly producing
-parsers that differ between machines.
-
-This script owns parser/, parser-info/, and queries/ under the install directory. Every sync
-stages all three and swaps them in, so anything the manifest does not name is dropped, and
-unchanged parsers are carried over rather than rebuilt. Builds run in parallel and are
-all-or-nothing: a failure aborts before the swap. Queries are copied rather than symlinked into
-the checkout, so replacing nvim-treesitter cannot leave queries and parsers on different
-revisions.
-
---force rebuilds everything; to rebuild one language, delete its parser-info/LANGUAGE.revision
-stamp and sync. The Neovim config only calls vim.treesitter.start.
+sync builds what changed and replaces parser/, parser-info/, and queries/ wholesale, dropping
+languages the manifest neither lists nor requires; status only reports.
+--force rebuilds everything; delete parser-info/LANGUAGE.revision to rebuild one language.
 """
 
 from __future__ import annotations
@@ -115,6 +101,7 @@ def install_info(language: str, entry: dict[str, Any]) -> dict[str, Any] | None:
         return None
     if not isinstance(info, dict):
         raise ValueError(f"{language}: invalid install info")
+    # Options this script ignores would build a parser that differs from nvim-treesitter's.
     unknown = set(info) - INSTALL_INFO
     if unknown:
         raise ValueError(f"{language}: unsupported install info: {', '.join(sorted(unknown))}")
@@ -244,6 +231,8 @@ def assemble(install_dir: Path, source: Path, selected: dict[str, dict[str, Any]
     pending = {}
     for language, info in selected.items():
         queries = source / "runtime/queries" / language
+        # Copied rather than linked, so a new nvim-treesitter checkout cannot pair these
+        # queries with parsers built from another revision.
         if queries.is_dir():
             shutil.copytree(queries, staging / "queries" / language)
         if info is None:
@@ -308,6 +297,7 @@ def sync(args: argparse.Namespace) -> None:
         print(f"delete {orphan}")
     staging = Path(tempfile.mkdtemp(prefix=".treesitter-new-", dir=install_dir))
     try:
+        # A failed build raises before the swap, leaving the installed tree untouched.
         assemble(install_dir, source, selected, actions, abi, staging, args.jobs)
         swap(install_dir, staging)
     finally:

@@ -35,19 +35,11 @@ defaults write org.alacritty NSUserKeyEquivalents -dict-add "Hide alacritty" '@~
 ## Plugins and parsers
 
 Editor plugins and Neovim's Tree-sitter parsers are installed outside this repository by two
-scripts. Both need the network, so `install.sh` never runs them and stays offline. Both reconcile
-what is on disk against a tracked JSON manifest, and neither editor repeats the list in its own
-config, so a sync is enough to make a machine match the checked-in configuration.
+scripts that reconcile the disk with tracked manifests. Both need the network, so `install.sh`
+never runs them.
 
-- `plugins.py` checks out pinned Git repositories into the Vim and Neovim package directories.
-  `plugins.json` declares groups, targets, and branch/tag refs; `plugins.lock` pins exact commits.
-  Two groups are defined, `vim` and `nvim`. Each names its editor, which builds the group's
-  help indexes; a group whose editor is not installed is reported as skipped and left alone.
-  `sync` and `status` cover both groups unless one is named, so they do whatever a machine's
-  editors call for; `update` takes a group, or `--all` to bump every pin.
-- `treesitter.py` builds Neovim's Tree-sitter parsers and installs their queries.
-  `treesitter.json` lists the languages. Revisions and query files come from the pinned
-  `nvim-treesitter` checkout, so `plugins.lock` pins the parsers too.
+- `plugins.py` checks out the Vim and Neovim plugins pinned in `plugins.json` and `plugins.lock`.
+- `treesitter.py` builds the parsers listed in `treesitter.json` from the pinned `nvim-treesitter`.
 
 ```sh
 ./plugins.py sync                   # Install the locked revisions, drop removed ones
@@ -55,27 +47,16 @@ config, so a sync is enough to make a machine match the checked-in configuration
 ./treesitter.py sync                # Rebuild parsers that moved, drop unpinned ones
 ```
 
-To set up or update a machine, run `./install.sh` and then those two syncs, `treesitter.py` last:
-parsers do not follow an `nvim-treesitter` bump on their own. `treesitter.py` skips its work
-entirely when Neovim is missing, so both syncs are safe on a machine with only one editor, or
-neither. Both scripts accept `status` and `--dry-run`. Track `plugins.json`, `plugins.lock`,
-and `treesitter.json` in Git.
-
-Forks are developed in place. `link` replaces a plugin's checkout with a symlink to a clone of
-your own, so the editor loads the work tree you edit and nothing has to be pushed to try it.
+To set up or update a machine, run `./install.sh` and then those two syncs, `treesitter.py` last.
+Each skips the work for an editor the machine lacks. Forks are developed in place by linking a
+plugin to your own clone:
 
 ```sh
 ./plugins.py link nvim neo-tree.nvim ~/extern/neovim-plugins/neo-tree.nvim
 ./plugins.py unlink nvim neo-tree.nvim
 ```
 
-Links are machine-local and stay out of `plugins.json`. `sync` moves a linked clone to its pin,
-following a rebased fork, but only when its work tree is clean and its commits are already on the
-remote; otherwise it reports why the clone stayed. `update` still takes the pin from the remote, so
-push before bumping the lock, and `unlink` restores the pinned checkout on the next sync.
-
-Each script's header comment is the reference for its manifest format, update workflow, and how it
-handles removals, state, and failures. `--help` prints it.
+Each script's `--help` describes its commands and manifest.
 
 ## Shell setup
 

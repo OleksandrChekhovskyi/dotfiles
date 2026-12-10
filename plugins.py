@@ -1,40 +1,20 @@
 #!/usr/bin/env python3
 """Reconcile named groups of pinned Git repositories (Python 3.11+, Unix).
 
-Requires Git. plugins.json declares groups, each with a target directory and a list of
-repositories given as a URL and a branch or tag ref; plugins.lock pins every repository to
-an exact commit. Track both files in Git. Targets support ~ and ${XDG_DATA_HOME} (default
-~/.local/share). The optional group setting "editor" names the editor a group belongs to:
-its help indexes are built with that binary, and the whole group is skipped with a message
-when the binary is not on PATH, so a machine with only one editor installed still syncs.
+plugins.json groups repositories, each a URL and a refs/heads/ or refs/tags/ ref, under a target
+directory; plugins.lock pins each one to a commit. A group naming an "editor" builds its help
+tags with that binary and is skipped where it is missing.
 
-sync installs the locked commits and never selects newer ones, so a missing or stale pin
-requires an explicit update. sync and status cover every group when none is named, which with
-the skipping above means whatever this machine has an editor for; update takes a group, or
---all to bump every pin. Add a repository by editing the manifest and running
-update GROUP NAME; remove one by deleting its entry and running sync GROUP. A repository
-pinned to a tag ref stays on that tag, so bumping it means editing ref in the manifest rather
-than running update. blink.cmp is pinned this way because it downloads a prebuilt library for
-the release it is checked out at. Changing a group's target means emptying its repository list
-and syncing at the old target first, then restoring the list under the new one.
+  sync [GROUP]           install the locked commits, never newer ones
+  update GROUP [NAME]    pin the remote refs and install them; --all for every group
+  status [GROUP]         report without changing anything
+  link GROUP NAME PATH   use your own clone in place of the checkout
+  unlink GROUP NAME      drop the link; the next sync restores the checkout
 
-Ownership records live under ${XDG_STATE_HOME:-~/.local/state}/dotfiles/plugins. Keep that
-state: existing directories cannot be adopted without it. Unknown paths, changed origins, and
-local edits are refused, so every checkout this script deletes is reproducible: check out an
-older plugins.lock and sync to get it back.
-
-link GROUP NAME PATH replaces a checkout with a symlink to an existing clone of the same origin,
-so a fork can be developed in place and loaded by the editor without a push. Links are recorded
-in the state directory, never in the manifest, because the path is machine-specific. sync and
-update move a linked clone to its pin, resetting its branch so a rebased fork follows, only when
-nothing could be lost: the work tree is clean, HEAD is already on origin, and a checked-out
-branch tracks the manifest ref. A clone ahead of its pin stays until update pins its pushed
-work; otherwise they report why the clone stayed. update still resolves the pin from the
-remote, so bumping the lock means pushing first. unlink GROUP NAME drops the symlink, and the
-next sync restores the pin.
-
-Dependencies must be listed explicitly. Submodules, binary installation, and build hooks are
-not supported; treesitter.py builds Neovim's parsers from the checkout this script installs.
+To add a repository, list it and run update GROUP NAME; to remove one, delete it and sync. A tag
+stays pinned until its ref is edited. Linked clones follow their pins unless ahead of them or a
+move could lose work, and checkouts with local changes are never replaced. Nothing is built, and
+dependencies must be listed; treesitter.py builds Neovim's parsers.
 """
 
 from __future__ import annotations
@@ -229,7 +209,7 @@ def follow(clone: Path, repo: dict[str, str], commit: str) -> str | None:
 
 
 def discard(path: Path) -> None:
-    """Delete a checkout this script owns; callers must have refused any local changes first."""
+    """Delete an owned checkout; callers refuse local changes, so an older lock restores it."""
     shutil.rmtree(path)
     print(f"delete {path}")
 
@@ -273,6 +253,7 @@ def checkout(parent: Path, repo: dict[str, str], commit: str | None) -> tuple[Pa
 
 
 def links(state_dir: Path) -> dict[str, dict[str, str]]:
+    """Read link records, kept out of the manifest because clone paths are machine-specific."""
     records = read_json(state_dir / "links.json")
     for group, entries in records.items():
         if not NAME.fullmatch(group) or not isinstance(entries, dict):
@@ -402,7 +383,8 @@ def reconcile(args: argparse.Namespace, state_dir: Path) -> None:
             continue
         target = expand_target(spec["target"])
         if previous and previous["target"] != str(target):
-            raise ValueError(f"{group}: target changed; empty and sync the old group first")
+            raise ValueError(f"{group}: target changed; "
+                             "empty its repos and sync at the old target first")
         owners = previous.get("repos", {})
         repos = spec["repos"]
         pins = lock.get(group, {})
@@ -546,7 +528,8 @@ def main() -> int:
     parser.add_argument("--lockfile", type=Path, default=ROOT / "plugins.lock")
     parser.add_argument("--state-dir", type=Path, default=Path(
         os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state"
-    ) / "dotfiles/plugins")
+    ) / "dotfiles/plugins", help="ownership and link records; keep them, since checkouts "
+                                 "without one are refused (default: %(default)s)")
     parser.add_argument("command", choices=("sync", "update", "status", "link", "unlink"))
     parser.add_argument("group", nargs="?", help="default: every group, for sync and status")
     parser.add_argument("name", nargs="?")
