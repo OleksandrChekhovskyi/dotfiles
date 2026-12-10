@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Adjust the focused Sway output via brightnessctl or DDC/CI (ddcutil)."""
 
+from __future__ import annotations
+
 import fcntl
 import hashlib
 import json

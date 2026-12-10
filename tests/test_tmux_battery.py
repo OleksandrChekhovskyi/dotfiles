@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 import os
 from pathlib import Path
 import subprocess
@@ -13,7 +14,9 @@ SCRIPT = Path(__file__).resolve().parents[1] / "home/.config/tmux/battery.sh"
 
 class BatteryTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.contexts = ExitStack()
+        self.addCleanup(self.contexts.close)
+        self.root = Path(self.contexts.enter_context(tempfile.TemporaryDirectory()))
         self.sysfs = self.root / "power_supply"
         self.sysfs.mkdir()
         self.script = self.root / "battery.sh"

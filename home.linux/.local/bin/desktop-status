@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Plain-text status for i3bar and swaybar."""
 
+from __future__ import annotations
+
 from collections.abc import Iterator
 from datetime import datetime
 import os
@@ -12,13 +14,14 @@ import subprocess
 import sys
 import time
 from types import FrameType
+from typing import Optional
 
 POWER_SUPPLY = Path("/sys/class/power_supply")
 COMMAND_ENV = {**os.environ, "LC_ALL": "C"}
 POLL_INTERVAL = 3
 
 # Battery, network, and Bluetooth segments, read once per poll; volume is read on every redraw.
-Details = tuple[list[str], str | None, str | None]
+Details = tuple[list[str], Optional[str], Optional[str]]
 
 
 def probe(*args: str) -> str:

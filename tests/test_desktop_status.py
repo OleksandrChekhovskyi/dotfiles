@@ -1,5 +1,8 @@
 """Exercise the shared status line without live desktop services or batteries."""
 
+from __future__ import annotations
+
+from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 import runpy
@@ -15,9 +18,11 @@ STATUS_LINE = runpy.run_path(str(SCRIPT))["status_line"]
 
 class DesktopStatusTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.supply = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.contexts = ExitStack()
+        self.addCleanup(self.contexts.close)
+        self.supply = Path(self.contexts.enter_context(tempfile.TemporaryDirectory()))
         self.now = datetime(2026, 1, 2, 9, 5)
-        self.enterContext(
+        self.contexts.enter_context(
             patch.dict(
                 STATUS_LINE.__globals__,
                 {
@@ -27,7 +32,7 @@ class DesktopStatusTest(unittest.TestCase):
             )
         )
         self.outputs: dict[str, str | Exception] = {}
-        self.mock_run = self.enterContext(patch("subprocess.run", side_effect=self.probe))
+        self.mock_run = self.contexts.enter_context(patch("subprocess.run", side_effect=self.probe))
 
     def probe(self, args: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         result = self.outputs.get(args[0], FileNotFoundError(args[0]))
@@ -79,7 +84,7 @@ class DesktopStatusTest(unittest.TestCase):
 
     def test_sink_event_refreshes_only_audio_before_the_next_poll(self) -> None:
         audio = Mock()
-        self.enterContext(patch("subprocess.Popen", return_value=audio))
+        self.contexts.enter_context(patch("subprocess.Popen", return_value=audio))
         outputs: list[str] = []
         self.outputs["wpctl"] = "Volume: 0.35\n"
         self.outputs["nmcli"] = "wifi:connected\n"
@@ -96,7 +101,7 @@ class DesktopStatusTest(unittest.TestCase):
             return next(chunks)
 
         globals_ = STATUS_LINE.__globals__
-        self.enterContext(
+        self.contexts.enter_context(
             patch.dict(
                 globals_,
                 {
@@ -126,11 +131,11 @@ class DesktopStatusTest(unittest.TestCase):
         audio.wait.assert_called_once()
 
     def test_missing_pactl_falls_back_to_polling(self) -> None:
-        self.enterContext(patch("subprocess.Popen", side_effect=FileNotFoundError))
+        self.contexts.enter_context(patch("subprocess.Popen", side_effect=FileNotFoundError))
         sleep = Mock(side_effect=[None, KeyboardInterrupt])
         show = Mock()
         globals_ = STATUS_LINE.__globals__
-        self.enterContext(
+        self.contexts.enter_context(
             patch.dict(
                 globals_,
                 {

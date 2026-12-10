@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reconcile named groups of pinned Git repositories (Python 3.11+, Unix).
+"""Reconcile named groups of pinned Git repositories.
 
 plugins.json groups repositories, each a URL and a refs/heads/ or refs/tags/ ref, under a target
 directory; plugins.lock pins each one to a commit. A group naming an "editor" builds its help

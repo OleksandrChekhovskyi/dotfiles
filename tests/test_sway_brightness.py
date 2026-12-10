@@ -1,5 +1,8 @@
 """Test Sway's DDC brightness helper without touching real monitors."""
 
+from __future__ import annotations
+
+from contextlib import ExitStack
 import io
 from pathlib import Path
 import runpy
@@ -20,8 +23,10 @@ def reply(stdout: str = "", stderr: str = "", status: int = 0) -> subprocess.Com
 
 class BrightnessTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.run_ddc = self.enterContext(patch("subprocess.run"))
-        self.clock = self.enterContext(patch("time.monotonic", return_value=100))
+        self.contexts = ExitStack()
+        self.addCleanup(self.contexts.close)
+        self.run_ddc = self.contexts.enter_context(patch("subprocess.run"))
+        self.clock = self.contexts.enter_context(patch("time.monotonic", return_value=100))
         self.state = io.StringIO()
         self.addCleanup(self.state.close)
 

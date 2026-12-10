@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build pinned Tree-sitter parsers and queries for Neovim (Python 3.11+, Unix).
+"""Build pinned Tree-sitter parsers and queries for Neovim.
 
 Requires Neovim, the tree-sitter CLI, curl, and tar; without Neovim it does nothing.
 treesitter.json lists the languages to build. Grammar revisions and queries come from the
