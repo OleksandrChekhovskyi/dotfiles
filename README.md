@@ -1,150 +1,65 @@
 # Dotfiles
 
-Personal dotfiles for Linux, macOS, FreeBSD, and OpenBSD, installed as symlinks with OS overlays.
+Dotfiles for Linux, macOS, FreeBSD, and OpenBSD, from shell settings to desktop apps and window
+managers. If you're looking for ideas to borrow, start with the [Neovim config](home/.config/nvim/init.lua):
+it connects everyday editing with Git history and code review. It's a daily driver IDE-like setup
+for your terminal, yet still starts instantly.
 
-## Install
+## Work on a project
 
-```sh
-git clone https://github.com/OleksandrChekhovskyi/dotfiles ~/source/dotfiles
-cd ~/source/dotfiles
-./install.sh
-```
+![Neo-tree beside init.lua, with plugins.json open in a second buffer tab.](docs/images/neovim-workspace.png)
 
-Existing files move to `~/.dotfiles-backup/<timestamp>/`; reruns skip correct symlinks.
+Keep the project tree in view while switching between files. `H` and `L` select the previous
+and next buffers; `Space Space` finds another file by name. `Space e` toggles the Neo-tree
+sidebar, while `-` browses directories in the editing pane without having to use the sidebar
+(oil.nvim style, but with neo-tree instead).
 
-## Layout
+## Find out why a line changed
 
-- `home/` mirrors `$HOME` and contains shared files.
-- `home.macos/`, `home.linux/`, `home.freebsd/`, and `home.openbsd/` are optional overlays.
-- An overlay file replaces the corresponding shared file on that OS.
+![Gitsigns blame beside init.lua, with the lines from the symlink fix highlighted.](docs/images/neovim-blame.png)
 
-For example, `home.freebsd/.config/example` overrides `home/.config/example` on FreeBSD.
+Why does the browser call `bufname()`? With the cursor on that line, `Space g b` opens Gitsigns
+blame beside the source. The highlighted block picks out the commit that introduced the call.
 
-## Terminal keys
+## Review the change in context
 
-tmux binds Alt+hjkl to panes and Alt+Arrow to windows. On macOS, Alacritty sends the same
-keys for Cmd, which is where Linux has Alt on a keyboard switched between PC and Mac modes.
-Ctrl+' types a backtick on both, and Ctrl+Shift+C / Ctrl+Shift+V copy and paste on both.
+![Diffview showing the old and new path lookup side by side in Alacritty.](docs/images/neovim-diffview.png)
 
-On macOS, move the "Hide alacritty" menu shortcut off Cmd+H so Alacritty receives it:
+Press `d` in blame and Diffview opens that commit at the same file and line. The patch explains
+the choice: `bufname()` keeps the symlinked path you opened, so the browser reveals the file where
+you expect it. `Space g m` shows the commit message; `q` from the diff returns to blame.
 
-```sh
-defaults write org.alacritty NSUserKeyEquivalents -dict-add "Hide alacritty" '@~^$h'
-```
+To review your own work instead, `Space g d` opens pending changes, or repository history if the
+tree is clean. In a narrow terminal, Diffview shows the patch inline rather than side by side.
 
-## Plugins and parsers
+## Develop a plugin fork in place and pin it for other machines
 
-Editor plugins and Neovim's Tree-sitter parsers are installed outside this repository by two
-scripts that reconcile the disk with tracked manifests. Both need the network, so `install.sh`
-never runs them.
-
-- `plugins.py` checks out the Vim and Neovim plugins pinned in `plugins.json` and `plugins.lock`.
-- `treesitter.py` builds the parsers listed in `treesitter.json` from the pinned `nvim-treesitter`.
-
-```sh
-./plugins.py sync                   # Install the locked revisions, drop removed ones
-./plugins.py update nvim fzf-lua    # Bump one plugin and its lock entry
-./treesitter.py sync                # Rebuild parsers that moved, drop unpinned ones
-```
-
-To set up or update a machine, run `./install.sh` and then those two syncs, `treesitter.py` last.
-Each skips the work for an editor the machine lacks. Forks are developed in place by linking a
-plugin to your own clone:
+[`plugins.py`](plugins.py) manages plugins outside the editor so the clone you edit can also be
+the plugin Neovim loads. For example, link a local clone of the Neo-tree fork:
 
 ```sh
 ./plugins.py link nvim neo-tree.nvim ~/extern/neovim-plugins/neo-tree.nvim
-./plugins.py unlink nvim neo-tree.nvim
 ```
 
-Each script's `--help` describes its commands and manifest.
-
-## Shell setup
-
-The shell files are split by responsibility:
-
-| File | Role |
-| --- | --- |
-| `~/.profile` | Login environment: `PATH`, `EDITOR`, `ENV`, and local environment |
-| `~/.shrc` | Interactive settings shared by Bash, FreeBSD `sh`, and OpenBSD `ksh` |
-| `~/.bashrc` | Bash-only history, bindings, and local interactive configuration |
-| `~/.bash_profile` | Bash login bridge that loads `.profile` and `.bashrc` |
-
-Typical loading paths are:
-
-```text
-Bash login:                 .bash_profile -> .profile + .bashrc -> .shrc
-Bash interactive non-login: .bashrc -> .shrc
-FreeBSD/OpenBSD login:      .profile -> .shrc through ENV
-BSD interactive non-login:  .shrc through inherited ENV
-```
-
-Non-interactive scripts normally load none of these files.
-
-## Machine-local configuration
-
-Put exported environment variables, paths, and secrets in `~/.profile.local`:
+Edit and test in that clone while other machines use the existing pin. When a change is ready,
+push it to the fork branch named in [`plugins.json`](plugins.json), then run:
 
 ```sh
-export ANTHROPIC_API_KEY='...'
-export OPENAI_API_KEY='...'
+./plugins.py update nvim neo-tree.nvim
 ```
 
-Protect files containing secrets:
+This records the tip of the remote branch in [`plugins.lock`](plugins.lock), not an unpushed local
+commit. Share the updated lockfile and other machines can install that revision with
+`./plugins.py sync nvim`. The local clone stays linked for the next change.
 
-```sh
-chmod 600 ~/.profile.local
-```
+## A review loop for coding agents
 
-Use `~/.bashrc.local` only for machine-specific Bash aliases, functions, or bindings.
-Neither local file is tracked.
+The [`review-loop` skill](home/.agents/skills/review-loop/SKILL.md) asks a fresh reviewer to read
+the change each round. The editing agent checks each finding before fixing it and tells the next
+reviewer which suggestions it declined and why. It runs on request, defaults to five rounds at
+most, and can be borrowed without installing the dotfiles.
 
-The hostname is bright white by default; set an ANSI SGR color in `~/.profile.local`:
+## Set up a machine
 
-```sh
-export DOTFILES_PROMPT_HOST_COLOR='1;31'  # bright red
-```
-
-Common values include blue (`1;34`), magenta (`1;35`), and cyan (`1;36`). Exported shell
-variables are inherited by child processes; system services need environment configuration through
-their service manager instead.
-
-On Linux, put machine-specific settings, such as monitor layout, in
-`~/.config/sway/local.conf` or `~/.config/i3/local.conf` (for example, to run `xrandr` on X11).
-Each window manager loads its own file last if it exists; both stay outside the repo.
-
-## Agent skills
-
-`home/.agents/skills/` holds skills for agents that read `~/.agents/skills`, such as hax. Claude
-Code reads only `~/.claude/skills`, so `install.sh` links that directory to `~/.agents/skills`, and
-a skill installed in either place serves both. A skill that was only in `~/.claude/skills` moves
-to the backup with that directory; move it into `~/.agents/skills`.
-
-## Playwright CLI
-
-Global npm packages install under `~/.local`, whose `bin/` is on `PATH`. `~/.npmrc` also skips
-versions published less than 3 days ago, so a compromised release is likely pulled before it
-reaches the machine; pass `--min-release-age=0` to take a fresh one anyway.
-
-```sh
-npm install -g @playwright/cli@latest
-```
-
-Link its agent skill into the shared skill directory once per machine, after `install.sh`. The link
-points into the npm package, so the skill follows every CLI upgrade:
-
-```sh
-ln -sfn ~/.local/lib/node_modules/@playwright/cli/skills/playwright-cli \
-  ~/.agents/skills/playwright-cli
-```
-
-`~/.playwright/cli.config.json` launches the system Chromium or Chrome through
-`playwright-chromium`, with Chromium's sandbox on, so no Playwright browser download is needed.
-Its `show` dashboard only opens in Playwright's own browsers, so run `playwright-dashboard` instead
-to open it in the default browser until Ctrl-C. Snapshots and logs land in `.playwright-cli/` under
-the current directory, which the global Git ignore excludes.
-
-Where the browser lookup falls short, set the binary in `~/.profile.local`:
-
-```sh
-export PLAYWRIGHT_CHROMIUM=/opt/chromium/chrome
-```
+The [setup guide](docs/setup.md) covers the symlink installer and its backups, plugin and parser
+sync, and machine-local settings. You don't need to run the installer to explore the config.
