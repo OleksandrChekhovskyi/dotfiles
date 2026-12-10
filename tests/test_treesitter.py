@@ -47,11 +47,15 @@ class TreesitterTest(unittest.TestCase):
 
     def manifest(self, languages: list[str]) -> Path:
         path = self.root / "treesitter.json"
-        path.write_text(json.dumps({
-            "install_dir": str(self.install),
-            "source": str(self.source),
-            "languages": languages,
-        }))
+        path.write_text(
+            json.dumps(
+                {
+                    "install_dir": str(self.install),
+                    "source": str(self.source),
+                    "languages": languages,
+                }
+            )
+        )
         return path
 
     def install_language(self, language: str, revision: str | None) -> None:
@@ -64,9 +68,18 @@ class TreesitterTest(unittest.TestCase):
 
     def run_script(self, *args: str, manifest: Path | None = None) -> subprocess.CompletedProcess:
         return subprocess.run(
-            [sys.executable, str(SCRIPT), "--manifest",
-             str(manifest or self.manifest(["alpha"])), "--state-dir", str(self.state), *args],
-            text=True, capture_output=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--manifest",
+                str(manifest or self.manifest(["alpha"])),
+                "--state-dir",
+                str(self.state),
+                *args,
+            ],
+            text=True,
+            capture_output=True,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
         )
 
     def test_status_reports_ok_without_touching_the_network(self) -> None:
@@ -147,19 +160,31 @@ class TreesitterTest(unittest.TestCase):
 
     def test_unsafe_install_dir_is_refused(self) -> None:
         path = self.root / "unsafe.json"
-        path.write_text(json.dumps({
-            "install_dir": str(Path.home()), "source": str(self.source), "languages": ["alpha"],
-        }))
+        path.write_text(
+            json.dumps(
+                {
+                    "install_dir": str(Path.home()),
+                    "source": str(self.source),
+                    "languages": ["alpha"],
+                }
+            )
+        )
         result = self.run_script("status", manifest=path)
         self.assertEqual(result.returncode, 1)
         self.assertIn("unsafe install_dir", result.stderr)
 
     def test_unknown_manifest_keys_are_refused(self) -> None:
         path = self.root / "extra.json"
-        path.write_text(json.dumps({
-            "install_dir": str(self.install), "source": str(self.source),
-            "languages": ["alpha"], "extra": True,
-        }))
+        path.write_text(
+            json.dumps(
+                {
+                    "install_dir": str(self.install),
+                    "source": str(self.source),
+                    "languages": ["alpha"],
+                    "extra": True,
+                }
+            )
+        )
         result = self.run_script("status", manifest=path)
         self.assertEqual(result.returncode, 1)
         self.assertIn("manifest must contain", result.stderr)
@@ -171,7 +196,9 @@ class MissingNeovimTest(unittest.TestCase):
     def test_sync_skips_without_nvim_on_path(self) -> None:
         with tempfile.TemporaryDirectory() as empty:
             result = subprocess.run(
-                [sys.executable, str(SCRIPT), "sync"], text=True, capture_output=True,
+                [sys.executable, str(SCRIPT), "sync"],
+                text=True,
+                capture_output=True,
                 env={**os.environ, "PATH": empty},
             )
         self.assertEqual(result.returncode, 0, result.stderr)

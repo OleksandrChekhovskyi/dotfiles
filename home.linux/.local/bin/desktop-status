@@ -21,8 +21,13 @@ def probe(*args):
     # Keep command output predictable and don't let a stalled service freeze the clock.
     try:
         result = subprocess.run(
-            args, capture_output=True, encoding="utf-8", errors="replace",
-            env=COMMAND_ENV, timeout=1, check=True,
+            args,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            env=COMMAND_ENV,
+            timeout=1,
+            check=True,
         )
         return result.stdout
     except (OSError, subprocess.SubprocessError):
@@ -38,9 +43,11 @@ def read_sysfs(path):
 
 def batteries(power_supply):
     for device in sorted(power_supply.glob("*")):
-        if (read_sysfs(device / "type") != "Battery"
-                or read_sysfs(device / "scope") == "Device"
-                or read_sysfs(device / "present") == "0"):
+        if (
+            read_sysfs(device / "type") != "Battery"
+            or read_sysfs(device / "scope") == "Device"
+            or read_sysfs(device / "present") == "0"
+        ):
             continue
         capacity = read_sysfs(device / "capacity")
         if not capacity.isdecimal():
@@ -63,8 +70,10 @@ def network():
     for kind, label in (("ethernet", "Ethernet"), ("wifi", "Wi-Fi")):
         if {f"{kind}:connected", f"{kind}:connected (externally)"} & links:
             return label
-    if any(link.startswith(("ethernet:", "wifi:")) and not link.endswith(":unmanaged")
-           for link in links):
+    if any(
+        link.startswith(("ethernet:", "wifi:")) and not link.endswith(":unmanaged")
+        for link in links
+    ):
         return "No Wi-Fi/LAN"
 
 
@@ -98,8 +107,10 @@ def follow():
                 # Optional: without a Pulse server, keep the regular polling fallback.
                 try:
                     audio = subprocess.Popen(
-                        ["pactl", "subscribe"], stdout=subprocess.PIPE,
-                        stderr=subprocess.DEVNULL, env=COMMAND_ENV,
+                        ["pactl", "subscribe"],
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL,
+                        env=COMMAND_ENV,
                     )
                 except OSError:
                     pass

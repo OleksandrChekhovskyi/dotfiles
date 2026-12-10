@@ -40,7 +40,10 @@ class PluginsTest(unittest.TestCase):
 
     def git(self, *args: str, cwd: Path | None = None) -> str:
         return subprocess.check_output(
-            ["git", *args], cwd=cwd or self.remote, text=True, stderr=subprocess.DEVNULL,
+            ["git", *args],
+            cwd=cwd or self.remote,
+            text=True,
+            stderr=subprocess.DEVNULL,
         ).strip()
 
     def commit(self, text: str) -> str:
@@ -54,9 +57,19 @@ class PluginsTest(unittest.TestCase):
 
     def run_tool(self, *args: str, ok: bool = True) -> subprocess.CompletedProcess[str]:
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--manifest", str(self.manifest),
-             "--lockfile", str(self.lock), "--state-dir", str(self.state), *args],
-            text=True, capture_output=True,
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--manifest",
+                str(self.manifest),
+                "--lockfile",
+                str(self.lock),
+                "--state-dir",
+                str(self.state),
+                *args,
+            ],
+            text=True,
+            capture_output=True,
             env={**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull},
         )
         self.assertEqual(result.returncode, 0 if ok else 1, result.stdout + result.stderr)
@@ -168,7 +181,8 @@ class PluginsTest(unittest.TestCase):
         self.install()
         before = self.lock.read_bytes()
         self.groups["vim"]["repos"]["broken"] = {
-            "url": str(self.root / "nonexistent"), "ref": "refs/heads/main",
+            "url": str(self.root / "nonexistent"),
+            "ref": "refs/heads/main",
         }
         self.save_manifest()
         self.run_tool("update", "vim", ok=False)
@@ -224,7 +238,8 @@ class PluginsTest(unittest.TestCase):
         self.run_tool("sync", "vim", ok=False)
         self.run_tool("update", "vim")
         self.assertEqual(
-            self.git("remote", "get-url", "origin", cwd=self.target / "sample"), str(other),
+            self.git("remote", "get-url", "origin", cwd=self.target / "sample"),
+            str(other),
         )
 
     def test_stale_lock_group_without_installation_is_pruned(self) -> None:
@@ -266,8 +281,9 @@ class PluginsTest(unittest.TestCase):
         self.run_tool("sync")
         self.assertTrue((self.target / "sample").exists())
         self.assertIn("update takes a group", self.run_tool("update", ok=False).stderr)
-        self.assertIn("either a group or --all",
-                      self.run_tool("sync", "vim", "--all", ok=False).stderr)
+        self.assertIn(
+            "either a group or --all", self.run_tool("sync", "vim", "--all", ok=False).stderr
+        )
 
     def test_group_is_skipped_when_its_editor_is_missing(self) -> None:
         self.groups["vim"]["editor"] = "dotfiles-absent-editor"

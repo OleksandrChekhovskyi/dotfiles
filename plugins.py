@@ -35,8 +35,15 @@ from typing import Any, Iterator
 ROOT = Path(__file__).resolve().parent
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
-IN_PROGRESS = ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
-               "sequencer", "BISECT_LOG")
+IN_PROGRESS = (
+    "rebase-merge",
+    "rebase-apply",
+    "MERGE_HEAD",
+    "CHERRY_PICK_HEAD",
+    "REVERT_HEAD",
+    "sequencer",
+    "BISECT_LOG",
+)
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -64,7 +71,10 @@ def write_json(path: Path, value: dict[str, Any]) -> None:
 
 def git(*args: str, cwd: Path | None = None) -> str:
     result = subprocess.run(
-        ["git", *args], cwd=cwd, text=True, capture_output=True,
+        ["git", *args],
+        cwd=cwd,
+        text=True,
+        capture_output=True,
         env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
     )
     if result.returncode:
@@ -76,8 +86,7 @@ def expand_target(value: str) -> Path:
     # Never evaluate shell expressions.
     if not isinstance(value, str):
         raise ValueError("target must be a string")
-    value = value.replace("${XDG_DATA_HOME}",
-                          os.environ.get("XDG_DATA_HOME") or "~/.local/share")
+    value = value.replace("${XDG_DATA_HOME}", os.environ.get("XDG_DATA_HOME") or "~/.local/share")
     if "$" in value:
         raise ValueError(f"unsupported target variable: {value}")
     path = Path(value).expanduser()
@@ -93,12 +102,16 @@ def manifest(path: Path) -> dict[str, Any]:
     groups = data["groups"]
     targets: list[Path] = []
     for group, spec in groups.items():
-        if (not NAME.fullmatch(group) or not isinstance(spec, dict)
-                or not {"target", "repos"} <= spec.keys()
-                or set(spec) - {"target", "repos", "editor"}):
+        if (
+            not NAME.fullmatch(group)
+            or not isinstance(spec, dict)
+            or not {"target", "repos"} <= spec.keys()
+            or set(spec) - {"target", "repos", "editor"}
+        ):
             raise ValueError(f"invalid group: {group}")
-        if "editor" in spec and not (isinstance(spec["editor"], str)
-                                     and NAME.fullmatch(spec["editor"])):
+        if "editor" in spec and not (
+            isinstance(spec["editor"], str) and NAME.fullmatch(spec["editor"])
+        ):
             raise ValueError(f"{group}: editor must be the name of a binary on PATH")
         target = expand_target(spec["target"])
         if target == Path.home().resolve() or target == Path("/"):
@@ -109,8 +122,11 @@ def manifest(path: Path) -> dict[str, Any]:
         if not isinstance(spec["repos"], dict):
             raise ValueError(f"{group}: repos must be an object")
         for name, repo in spec["repos"].items():
-            if (not NAME.fullmatch(name) or not isinstance(repo, dict)
-                    or set(repo) != {"url", "ref"}):
+            if (
+                not NAME.fullmatch(name)
+                or not isinstance(repo, dict)
+                or set(repo) != {"url", "ref"}
+            ):
                 raise ValueError(f"invalid repository: {group}/{name}")
             if any(not isinstance(v, str) or not v or v.startswith("-") for v in repo.values()):
                 raise ValueError(f"invalid URL/ref: {group}/{name}")
@@ -135,8 +151,9 @@ def inspect(path: Path, owner: dict[str, str]) -> tuple[str, bool]:
     if path.is_symlink() or not (path / ".git").is_dir():
         raise ValueError(f"not a Git checkout: {path}")
     # Clones made by hand commonly carry the .git suffix a manifest URL omits.
-    if (git("remote", "get-url", "origin", cwd=path).removesuffix(".git")
-            != owner["url"].removesuffix(".git")):
+    if git("remote", "get-url", "origin", cwd=path).removesuffix(".git") != owner[
+        "url"
+    ].removesuffix(".git"):
         raise ValueError(f"origin changed: {path}")
     head = git("rev-parse", "HEAD", cwd=path)
     # Ignored build artifacts are not local work; plugins that download them fetch them again.
@@ -161,12 +178,16 @@ def follow(clone: Path, repo: dict[str, str], commit: str) -> str | None:
     if branch != "HEAD":
         # Ref names cannot contain ":".
         remote, ref, upstream = git(
-            "for-each-ref", "--format=%(upstream:remotename):%(upstream:remoteref):%(upstream)",
-            branch, cwd=clone).split(":", 2)
+            "for-each-ref",
+            "--format=%(upstream:remotename):%(upstream:remoteref):%(upstream)",
+            branch,
+            cwd=clone,
+        ).split(":", 2)
         if (remote, ref) != ("origin", repo["ref"]):
             return f"{branch.removeprefix('refs/heads/')} does not track {repo['ref']}"
-        seen = git("log", "--walk-reflogs", "--ignore-missing", "--format=%H", upstream,
-                   cwd=clone).split()
+        seen = git(
+            "log", "--walk-reflogs", "--ignore-missing", "--format=%H", upstream, cwd=clone
+        ).split()
 
     def succeeds(*args: str) -> bool:
         try:
@@ -187,7 +208,8 @@ def follow(clone: Path, repo: dict[str, str], commit: str) -> str | None:
     # Fetching a rebased branch drops its old commits from the origin refs but not from the
     # upstream's reflog, so check both before fetching, and the refreshed refs after.
     published = on_origin() or bool(
-        seen and not git("rev-list", "-n1", "HEAD", "--not", *seen, cwd=clone))
+        seen and not git("rev-list", "-n1", "HEAD", "--not", *seen, cwd=clone)
+    )
     # The clone's hooks are not this script's to run, and a failing one would misreport the move.
     no_hooks = ("-c", "core.hooksPath=/dev/null")
     if not (published and has_pin()):
@@ -219,9 +241,22 @@ def helptags(path: Path, editor: str) -> None:
     if not doc.is_dir():
         return
     result = subprocess.run(
-        [editor, "-u", "NONE", "-i", "NONE", "-n", "-es",
-         "-c", "execute 'helptags ' . fnameescape($DOTFILES_PLUGIN_DOC)", "-c", "qa!"],
-        env={**os.environ, "DOTFILES_PLUGIN_DOC": str(doc)}, capture_output=True, text=True,
+        [
+            editor,
+            "-u",
+            "NONE",
+            "-i",
+            "NONE",
+            "-n",
+            "-es",
+            "-c",
+            "execute 'helptags ' . fnameescape($DOTFILES_PLUGIN_DOC)",
+            "-c",
+            "qa!",
+        ],
+        env={**os.environ, "DOTFILES_PLUGIN_DOC": str(doc)},
+        capture_output=True,
+        text=True,
     )
     if result.returncode:
         raise ValueError(f"helptags failed: {doc}: {result.stderr.strip()}")
@@ -239,8 +274,15 @@ def checkout(parent: Path, repo: dict[str, str], commit: str | None) -> tuple[Pa
         resolved = git("rev-parse", "FETCH_HEAD^{commit}", cwd=staging)
         if commit and resolved != commit:
             raise ValueError(f"requested {commit}, fetched {resolved}")
-        git("-c", "core.hooksPath=/dev/null", "checkout", "--quiet", "--detach", resolved,
-            cwd=staging)
+        git(
+            "-c",
+            "core.hooksPath=/dev/null",
+            "checkout",
+            "--quiet",
+            "--detach",
+            resolved,
+            cwd=staging,
+        )
         # Shallow fetches store no ref names; plugins that identify their own release
         # with "git describe" need one.
         git("update-ref", repo["ref"], resolved, cwd=staging)
@@ -259,8 +301,11 @@ def links(state_dir: Path) -> dict[str, dict[str, str]]:
         if not NAME.fullmatch(group) or not isinstance(entries, dict):
             raise ValueError(f"invalid link record: {group}")
         for name, source in entries.items():
-            if (not NAME.fullmatch(name) or not isinstance(source, str)
-                    or not Path(source).is_absolute()):
+            if (
+                not NAME.fullmatch(name)
+                or not isinstance(source, str)
+                or not Path(source).is_absolute()
+            ):
                 raise ValueError(f"invalid link record: {group}/{name}")
     return records
 
@@ -325,27 +370,36 @@ def reconcile(args: argparse.Namespace, state_dir: Path) -> None:
     state = read_json(state_path)
     records = links(state_dir)
     for group, record in state.items():
-        if (not NAME.fullmatch(group) or not isinstance(record, dict)
-                or set(record) != {"target", "repos"}
-                or not isinstance(record["repos"], dict)):
+        if (
+            not NAME.fullmatch(group)
+            or not isinstance(record, dict)
+            or set(record) != {"target", "repos"}
+            or not isinstance(record["repos"], dict)
+        ):
             raise ValueError(f"invalid ownership record: {group}")
         if str(expand_target(record["target"])) != record["target"]:
             raise ValueError(f"ownership target changed: {group}")
         for name, owner in record["repos"].items():
-            if (not NAME.fullmatch(name) or not isinstance(owner, dict)
-                    or set(owner) != {"url", "commit"}
-                    or not isinstance(owner["url"], str)
-                    or not isinstance(owner["commit"], str)
-                    or not SHA.fullmatch(owner["commit"])):
+            if (
+                not NAME.fullmatch(name)
+                or not isinstance(owner, dict)
+                or set(owner) != {"url", "commit"}
+                or not isinstance(owner["url"], str)
+                or not isinstance(owner["commit"], str)
+                or not SHA.fullmatch(owner["commit"])
+            ):
                 raise ValueError(f"invalid ownership record: {group}/{name}")
     for group, pins in lock.items():
         if not NAME.fullmatch(group) or not isinstance(pins, dict):
             raise ValueError(f"invalid lock group: {group}")
         for name, pin in pins.items():
-            if (not NAME.fullmatch(name) or not isinstance(pin, dict)
-                    or set(pin) != {"url", "ref", "commit"}
-                    or any(not isinstance(value, str) for value in pin.values())
-                    or not SHA.fullmatch(pin["commit"])):
+            if (
+                not NAME.fullmatch(name)
+                or not isinstance(pin, dict)
+                or set(pin) != {"url", "ref", "commit"}
+                or any(not isinstance(value, str) for value in pin.values())
+                or not SHA.fullmatch(pin["commit"])
+            ):
                 raise ValueError(f"invalid lock entry: {group}/{name}")
     if args.all and args.group:
         raise ValueError("specify either a group or --all")
@@ -383,8 +437,9 @@ def reconcile(args: argparse.Namespace, state_dir: Path) -> None:
             continue
         target = expand_target(spec["target"])
         if previous and previous["target"] != str(target):
-            raise ValueError(f"{group}: target changed; "
-                             "empty its repos and sync at the old target first")
+            raise ValueError(
+                f"{group}: target changed; empty its repos and sync at the old target first"
+            )
         owners = previous.get("repos", {})
         repos = spec["repos"]
         pins = lock.get(group, {})
@@ -400,32 +455,51 @@ def reconcile(args: argparse.Namespace, state_dir: Path) -> None:
             path = target / name
             if path.exists() or path.is_symlink():
                 observations[name] = inspect(path, owner)
-        heads = {name: inspect_link(target / name, source, repos[name])
-                 for name, source in linked.items() if name in repos}
+        heads = {
+            name: inspect_link(target / name, source, repos[name])
+            for name, source in linked.items()
+            if name in repos
+        }
 
         # Validate the whole group before network access or filesystem changes.
         for name, repo in repos.items():
             updating = args.command == "update" and (not args.name or args.name == name)
             pin = pins.get(name, {})
-            valid = (pin.get("url") == repo["url"] and pin.get("ref") == repo["ref"]
-                     and bool(SHA.fullmatch(pin.get("commit", ""))))
+            valid = (
+                pin.get("url") == repo["url"]
+                and pin.get("ref") == repo["ref"]
+                and bool(SHA.fullmatch(pin.get("commit", "")))
+            )
             if not updating and not valid and args.command != "status":
                 raise ValueError(f"{group}/{name}: missing/stale lock; run update {group} {name}")
             if name in heads:
                 head, dirty = heads[name]
-                pinned = (f", pinned {pin['commit'][:12]}"
-                          if valid and not updating and head != pin["commit"] else "")
-                print(f"{group}/{name}: linked {linked[name]} at {head[:12]}{pinned}"
-                      f"{' (dirty)' if dirty else ''}")
+                pinned = (
+                    f", pinned {pin['commit'][:12]}"
+                    if valid and not updating and head != pin["commit"]
+                    else ""
+                )
+                print(
+                    f"{group}/{name}: linked {linked[name]} at {head[:12]}{pinned}"
+                    f"{' (dirty)' if dirty else ''}"
+                )
                 continue
             if name in observations:
                 head, dirty = observations[name]
                 if args.command != "status" and (dirty or head != owners[name]["commit"]):
                     raise ValueError(f"{group}/{name}: local changes; refusing to replace checkout")
             current = observations.get(name)
-            status = "missing" if current is None else (
-                "dirty" if current[1] else "ok" if valid and current[0] == pin["commit"]
-                else "mismatched")
+            status = (
+                "missing"
+                if current is None
+                else (
+                    "dirty"
+                    if current[1]
+                    else "ok"
+                    if valid and current[0] == pin["commit"]
+                    else "mismatched"
+                )
+            )
             print(f"{group}/{name}: {'update' if updating else status}")
         for name in sorted(owners.keys() - repos.keys()):
             head, dirty = observations.get(name, (owners[name]["commit"], False))
@@ -458,11 +532,18 @@ def reconcile(args: argparse.Namespace, state_dir: Path) -> None:
                     new_pins[name] = {**repo, "commit": commit}
                     continue
                 commit = None if updating else pins[name]["commit"]
-                if (updating or name not in observations or observations[name][0] != commit
-                        or owners[name]["url"] != repo["url"]):
+                if (
+                    updating
+                    or name not in observations
+                    or observations[name][0] != commit
+                    or owners[name]["url"] != repo["url"]
+                ):
                     staging, commit = checkout(target.parent, repo, commit)
-                    if (name in observations and observations[name][0] == commit
-                            and owners[name]["url"] == repo["url"]):
+                    if (
+                        name in observations
+                        and observations[name][0] == commit
+                        and owners[name]["url"] == repo["url"]
+                    ):
                         shutil.rmtree(staging)
                         new_pins[name] = {**repo, "commit": commit}
                         continue
@@ -523,13 +604,18 @@ def reconcile(args: argparse.Namespace, state_dir: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--manifest", type=Path, default=ROOT / "plugins.json")
     parser.add_argument("--lockfile", type=Path, default=ROOT / "plugins.lock")
-    parser.add_argument("--state-dir", type=Path, default=Path(
-        os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state"
-    ) / "dotfiles/plugins", help="ownership and link records; keep them, since checkouts "
-                                 "without one are refused (default: %(default)s)")
+    parser.add_argument(
+        "--state-dir",
+        type=Path,
+        default=Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+        / "dotfiles/plugins",
+        help="ownership and link records; keep them, since checkouts "
+        "without one are refused (default: %(default)s)",
+    )
     parser.add_argument("command", choices=("sync", "update", "status", "link", "unlink"))
     parser.add_argument("group", nargs="?", help="default: every group, for sync and status")
     parser.add_argument("name", nargs="?")

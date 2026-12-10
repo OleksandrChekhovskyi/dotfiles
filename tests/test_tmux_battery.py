@@ -18,9 +18,12 @@ class BatteryTest(unittest.TestCase):
         self.sysfs = self.root / "power_supply"
         self.sysfs.mkdir()
         self.script = self.root / "battery.sh"
-        self.script.write_text(SCRIPT.read_text().replace(
-            "/sys/class/power_supply", str(self.sysfs),
-        ))
+        self.script.write_text(
+            SCRIPT.read_text().replace(
+                "/sys/class/power_supply",
+                str(self.sysfs),
+            )
+        )
         self.mock("uname", "printf '%s\\n' Linux\n")
 
     def mock(self, name: str, body: str) -> None:
@@ -36,7 +39,9 @@ class BatteryTest(unittest.TestCase):
 
     def output(self) -> str:
         result = subprocess.run(
-            ["sh", str(self.script)], text=True, capture_output=True,
+            ["sh", str(self.script)],
+            text=True,
+            capture_output=True,
             env=os.environ | {"PATH": f"{self.root}{os.pathsep}{os.environ['PATH']}"},
         )
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -48,8 +53,13 @@ class BatteryTest(unittest.TestCase):
 
     def test_linux_states(self) -> None:
         self.battery(type="Battery", capacity=78, status="Charging")
-        for state, sign in [("Charging", "+"), ("Discharging", "-"), ("Full", ""),
-                            ("Not charging", ""), ("Unknown", "")]:
+        for state, sign in [
+            ("Charging", "+"),
+            ("Discharging", "-"),
+            ("Full", ""),
+            ("Not charging", ""),
+            ("Unknown", ""),
+        ]:
             with self.subTest(state=state):
                 (self.sysfs / "BAT0/status").write_text(state)
                 self.assertEqual(self.output(), f"BAT 78%{sign}   ")
@@ -70,12 +80,20 @@ class BatteryTest(unittest.TestCase):
 
     def test_macos_states(self) -> None:
         self.mock("uname", "printf '%s\\n' Darwin\n")
-        for state, sign in [("charging", "+"), ("finishing charge", "+"),
-                            ("discharging", "-"), ("charged", ""), ("AC attached", "")]:
+        for state, sign in [
+            ("charging", "+"),
+            ("finishing charge", "+"),
+            ("discharging", "-"),
+            ("charged", ""),
+            ("AC attached", ""),
+        ]:
             with self.subTest(state=state):
-                self.mock("pmset", "cat <<'EOF'\nNow drawing from 'AC Power'\n"
-                          f" -InternalBattery-0 (id=123)\t78%; {state}; "
-                          "0:42 remaining present: true\nEOF\n")
+                self.mock(
+                    "pmset",
+                    "cat <<'EOF'\nNow drawing from 'AC Power'\n"
+                    f" -InternalBattery-0 (id=123)\t78%; {state}; "
+                    "0:42 remaining present: true\nEOF\n",
+                )
                 self.assertEqual(self.output(), f"BAT 78%{sign}   ")
 
     def test_macos_no_battery(self) -> None:

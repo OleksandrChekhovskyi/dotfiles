@@ -34,28 +34,46 @@ class BrightnessTest(unittest.TestCase):
         return [call.args[0][2:] for call in self.run_ddc.call_args_list]
 
     def test_burst_reads_once_then_reads_again_after_idle(self):
-        self.run_ddc.side_effect = [reply("VCP 10 C 50 100"), reply(), reply(),
-                                    reply("VCP 10 C 80 100"), reply()]
+        self.run_ddc.side_effect = [
+            reply("VCP 10 C 50 100"),
+            reply(),
+            reply(),
+            reply("VCP 10 C 80 100"),
+            reply(),
+        ]
         self.press(1)
         self.clock.return_value = 103
         self.press(-1)
         self.clock.return_value = 108
         self.press(1)
-        self.assertEqual(self.commands(), [
-            [*BUS, "getvcp", "10"], [*BUS, "--noverify", "setvcp", "10", "55"],
-            [*BUS, "--noverify", "setvcp", "10", "50"],
-            [*BUS, "getvcp", "10"], [*BUS, "--noverify", "setvcp", "10", "85"],
-        ])
+        self.assertEqual(
+            self.commands(),
+            [
+                [*BUS, "getvcp", "10"],
+                [*BUS, "--noverify", "setvcp", "10", "55"],
+                [*BUS, "--noverify", "setvcp", "10", "50"],
+                [*BUS, "getvcp", "10"],
+                [*BUS, "--noverify", "setvcp", "10", "85"],
+            ],
+        )
 
     def test_bus_failure_falls_back_to_edid_and_clamps_to_monitor_max(self):
-        self.run_ddc.side_effect = [reply(status=1), reply("VCP 10 C 196 200"),
-                                    reply(status=1), reply()]
+        self.run_ddc.side_effect = [
+            reply(status=1),
+            reply("VCP 10 C 196 200"),
+            reply(status=1),
+            reply(),
+        ]
         self.press(1)
-        self.assertEqual(self.commands(), [
-            [*BUS, "getvcp", "10"], [*EDID, "getvcp", "10"],
-            [*BUS, "--noverify", "setvcp", "10", "200"],
-            [*EDID, "--noverify", "setvcp", "10", "200"],
-        ])
+        self.assertEqual(
+            self.commands(),
+            [
+                [*BUS, "getvcp", "10"],
+                [*EDID, "getvcp", "10"],
+                [*BUS, "--noverify", "setvcp", "10", "200"],
+                [*EDID, "--noverify", "setvcp", "10", "200"],
+            ],
+        )
 
     def test_failed_write_invalidates_cached_value(self):
         self.state.write("99 50 100\n")

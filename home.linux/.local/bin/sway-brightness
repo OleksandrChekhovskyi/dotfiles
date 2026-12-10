@@ -75,11 +75,17 @@ def main():
     if not output:
         raise RuntimeError("no focused display")
     if output.startswith(("eDP-", "LVDS-", "DSI-")):
-        os.execlp("brightnessctl", "brightnessctl", "--class=backlight", "set",
-                  "5%+" if direction > 0 else "5%-")
+        os.execlp(
+            "brightnessctl",
+            "brightnessctl",
+            "--class=backlight",
+            "set",
+            "5%+" if direction > 0 else "5%-",
+        )
 
-    connectors = [c for c in DRM.glob(f"card*-{output}")
-                  if (c / "enabled").read_text().strip() == "enabled"]
+    connectors = [
+        c for c in DRM.glob(f"card*-{output}") if (c / "enabled").read_text().strip() == "enabled"
+    ]
     if len(connectors) != 1:
         raise RuntimeError(f"no unique active DRM connector found for {output}")
     connector = connectors[0]

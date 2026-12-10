@@ -46,7 +46,10 @@ io.write(vim.json.encode({ abi = vim.treesitter.language_version, parsers = pars
 
 def run(command: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> None:
     result = subprocess.run(
-        command, cwd=cwd, text=True, capture_output=True,
+        command,
+        cwd=cwd,
+        text=True,
+        capture_output=True,
         env={**os.environ, **(env or {})} if env else None,
     )
     if result.returncode:
@@ -71,8 +74,9 @@ def manifest(path: Path) -> tuple[Path, Path, list[str]]:
         raise ValueError(f"unsafe install_dir: {install_dir}")
     # The checkout normally sits under install_dir, which is fine; it just must not
     # sit inside one of the directories this script replaces wholesale.
-    if any(source == install_dir / name or install_dir / name in source.parents
-           for name in DIRECTORIES):
+    if any(
+        source == install_dir / name or install_dir / name in source.parents for name in DIRECTORIES
+    ):
         raise ValueError(f"source must not live inside {', '.join(DIRECTORIES)}")
     return install_dir, source, sorted(languages)
 
@@ -86,7 +90,8 @@ def parser_table(source: Path) -> tuple[int, dict[str, Any]]:
         script.flush()
         result = subprocess.run(
             ["nvim", "--clean", "--headless", "-l", script.name, str(table)],
-            text=True, capture_output=True,
+            text=True,
+            capture_output=True,
         )
     if result.returncode:
         raise ValueError(f"could not read {table}: {result.stderr.strip()}")
@@ -164,8 +169,9 @@ def survey(install_dir: Path) -> dict[str, set[str]]:
     return found
 
 
-def plan(install_dir: Path, source: Path, selected: dict[str, dict[str, Any] | None],
-         force: bool) -> tuple[dict[str, str], list[str]]:
+def plan(
+    install_dir: Path, source: Path, selected: dict[str, dict[str, Any] | None], force: bool
+) -> tuple[dict[str, str], list[str]]:
     """Return an action per selected language plus the stale names to drop."""
     found = survey(install_dir)
     actions = {}
@@ -178,15 +184,20 @@ def plan(install_dir: Path, source: Path, selected: dict[str, dict[str, Any] | N
         if info is None:
             actions[language] = "queries" if force or not queries_ok else "ok"
             continue
-        parser_ok = (installed_revision(install_dir, language) == info["revision"]
-                     and (install_dir / "parser" / f"{language}.so").is_file())
+        parser_ok = (
+            installed_revision(install_dir, language) == info["revision"]
+            and (install_dir / "parser" / f"{language}.so").is_file()
+        )
         if force or not parser_ok:
             actions[language] = "build"
         else:
             actions[language] = "ok" if queries_ok else "queries"
     stale = {name.removesuffix(".so") for name in found["parser"] if name.endswith(".so")}
-    stale |= {name.removesuffix(".revision")
-              for name in found["parser-info"] if name.endswith(".revision")}
+    stale |= {
+        name.removesuffix(".revision")
+        for name in found["parser-info"]
+        if name.endswith(".revision")
+    }
     stale |= found["queries"]
     return actions, sorted(stale - selected.keys())
 
@@ -194,8 +205,20 @@ def plan(install_dir: Path, source: Path, selected: dict[str, dict[str, Any] | N
 def download(info: dict[str, Any], cache: Path) -> Path:
     url = info["url"].removesuffix(".git")
     tarball = cache / "grammar.tar.gz"
-    run(["curl", "--silent", "--fail", "--show-error", "--retry", "3", "--location",
-         f"{url}/archive/{info['revision']}.tar.gz", "--output", str(tarball)])
+    run(
+        [
+            "curl",
+            "--silent",
+            "--fail",
+            "--show-error",
+            "--retry",
+            "3",
+            "--location",
+            f"{url}/archive/{info['revision']}.tar.gz",
+            "--output",
+            str(tarball),
+        ]
+    )
     extracted = cache / "extracted"
     extracted.mkdir()
     run(["tar", "-xzf", str(tarball), "-C", str(extracted)])
@@ -214,8 +237,11 @@ def build(language: str, info: dict[str, Any], abi: int, staging: Path) -> None:
             grammar = grammar / info["location"]
         if info.get("generate"):
             source = "src/grammar.json" if info.get("generate_from_json", True) else None
-            run(["tree-sitter", "generate", "--abi", str(abi), *filter(None, [source])],
-                cwd=grammar, env={"TREE_SITTER_JS_RUNTIME": "native"})
+            run(
+                ["tree-sitter", "generate", "--abi", str(abi), *filter(None, [source])],
+                cwd=grammar,
+                env={"TREE_SITTER_JS_RUNTIME": "native"},
+            )
         run(["tree-sitter", "build", "-o", "parser.so"], cwd=grammar)
         parser = staging / "parser" / f"{language}.so"
         shutil.copyfile(grammar / "parser.so", parser)
@@ -224,8 +250,15 @@ def build(language: str, info: dict[str, Any], abi: int, staging: Path) -> None:
     (staging / "parser-info" / f"{language}.revision").write_text(info["revision"])
 
 
-def assemble(install_dir: Path, source: Path, selected: dict[str, dict[str, Any] | None],
-             actions: dict[str, str], abi: int, staging: Path, jobs: int) -> None:
+def assemble(
+    install_dir: Path,
+    source: Path,
+    selected: dict[str, dict[str, Any] | None],
+    actions: dict[str, str],
+    abi: int,
+    staging: Path,
+    jobs: int,
+) -> None:
     for name in DIRECTORIES:
         (staging / name).mkdir()
     pending = {}
@@ -242,16 +275,19 @@ def assemble(install_dir: Path, source: Path, selected: dict[str, dict[str, Any]
             continue
         # Unchanged parsers are carried over so the swap below can replace the whole
         # tree at once without rebuilding everything.
-        shutil.copyfile(install_dir / "parser" / f"{language}.so",
-                        staging / "parser" / f"{language}.so")
+        shutil.copyfile(
+            install_dir / "parser" / f"{language}.so", staging / "parser" / f"{language}.so"
+        )
         (staging / "parser" / f"{language}.so").chmod(0o755)
         (staging / "parser-info" / f"{language}.revision").write_text(info["revision"])
     if not pending:
         return
     failures = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = {pool.submit(build, language, info, abi, staging): language
-                   for language, info in pending.items()}
+        futures = {
+            pool.submit(build, language, info, abi, staging): language
+            for language, info in pending.items()
+        }
         for future in concurrent.futures.as_completed(futures):
             language = futures[future]
             try:
@@ -307,11 +343,15 @@ def sync(args: argparse.Namespace) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--manifest", type=Path, default=ROOT / "treesitter.json")
-    parser.add_argument("--state-dir", type=Path, default=Path(
-        os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state"
-    ) / "dotfiles/treesitter")
+    parser.add_argument(
+        "--state-dir",
+        type=Path,
+        default=Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+        / "dotfiles/treesitter",
+    )
     parser.add_argument("command", choices=("sync", "status"))
     parser.add_argument("--force", action="store_true", help="rebuild every parser")
     parser.add_argument("--dry-run", action="store_true")
