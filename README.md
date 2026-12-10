@@ -69,9 +69,10 @@ your own, so the editor loads the work tree you edit and nothing has to be pushe
 ./plugins.py unlink nvim neo-tree.nvim
 ```
 
-Links are machine-local and stay out of `plugins.json`. `sync` leaves a linked clone alone,
-`update` still takes the pin from the remote, so push before bumping the lock, and `unlink`
-restores the pinned checkout on the next sync.
+Links are machine-local and stay out of `plugins.json`. `sync` moves a linked clone to its pin,
+following a rebased fork, but only when its work tree is clean and its commits are already on the
+remote; otherwise it reports why the clone stayed. `update` still takes the pin from the remote, so
+push before bumping the lock, and `unlink` restores the pinned checkout on the next sync.
 
 Each script's header comment is the reference for its manifest format, update workflow, and how it
 handles removals, state, and failures. `--help` prints it.

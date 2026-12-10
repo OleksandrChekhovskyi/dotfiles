@@ -25,10 +25,13 @@ older plugins.lock and sync to get it back.
 
 link GROUP NAME PATH replaces a checkout with a symlink to an existing clone of the same origin,
 so a fork can be developed in place and loaded by the editor without a push. Links are recorded
-in the state directory, never in the manifest, because the path is machine-specific. Linked
-clones are left alone by sync: their contents are yours, not this script's. update still resolves
-the pin from the remote, so bumping the lock means pushing first; it reports when the linked
-clone sits elsewhere. unlink GROUP NAME drops the symlink, and the next sync restores the pin.
+in the state directory, never in the manifest, because the path is machine-specific. sync and
+update move a linked clone to its pin, resetting its branch so a rebased fork follows, only when
+nothing could be lost: the work tree is clean, HEAD is already on origin, and a checked-out
+branch tracks the manifest ref. A clone ahead of its pin stays until update pins its pushed
+work; otherwise they report why the clone stayed. update still resolves the pin from the
+remote, so bumping the lock means pushing first. unlink GROUP NAME drops the symlink, and the
+next sync restores the pin.
 
 Dependencies must be listed explicitly. Submodules, binary installation, and build hooks are
 not supported; treesitter.py builds Neovim's parsers from the checkout this script installs.
@@ -52,6 +55,8 @@ from typing import Any, Iterator
 ROOT = Path(__file__).resolve().parent
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
+IN_PROGRESS = ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
+               "sequencer", "BISECT_LOG")
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -163,6 +168,64 @@ def inspect_link(path: Path, source: str, repo: dict[str, str]) -> tuple[str, bo
     if not path.is_symlink() or path.resolve() != Path(source):
         raise ValueError(f"not a link to {source}: {path}")
     return inspect(Path(source), repo)
+
+
+def follow(clone: Path, repo: dict[str, str], commit: str) -> str | None:
+    """Move a linked clone to commit unless that could lose work; return why it stays."""
+    if inspect(clone, repo)[1]:
+        return "local changes"
+    if any((clone / ".git" / name).exists() for name in IN_PROGRESS):
+        return "a Git operation is in progress"
+    branch = git("rev-parse", "--symbolic-full-name", "HEAD", cwd=clone)
+    seen: list[str] = []
+    if branch != "HEAD":
+        # Ref names cannot contain ":".
+        remote, ref, upstream = git(
+            "for-each-ref", "--format=%(upstream:remotename):%(upstream:remoteref):%(upstream)",
+            branch, cwd=clone).split(":", 2)
+        if (remote, ref) != ("origin", repo["ref"]):
+            return f"{branch.removeprefix('refs/heads/')} does not track {repo['ref']}"
+        seen = git("log", "--walk-reflogs", "--ignore-missing", "--format=%H", upstream,
+                   cwd=clone).split()
+
+    def succeeds(*args: str) -> bool:
+        try:
+            git(*args, cwd=clone)
+        except ValueError:
+            return False
+        return True
+
+    def on_origin() -> bool:
+        return bool(git("for-each-ref", "--contains", "HEAD", "refs/remotes/origin/", cwd=clone))
+
+    def has_pin() -> bool:
+        return succeeds("rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
+
+    # Pushed fork work waits for update to pin it rather than being rewound.
+    if succeeds("merge-base", "--is-ancestor", commit, "HEAD"):
+        return "ahead of the pin"
+    # Fetching a rebased branch drops its old commits from the origin refs but not from the
+    # upstream's reflog, so check both before fetching, and the refreshed refs after.
+    published = on_origin() or bool(
+        seen and not git("rev-list", "-n1", "HEAD", "--not", *seen, cwd=clone))
+    # The clone's hooks are not this script's to run, and a failing one would misreport the move.
+    no_hooks = ("-c", "core.hooksPath=/dev/null")
+    if not (published and has_pin()):
+        try:
+            git(*no_hooks, "fetch", "--quiet", "origin", cwd=clone)
+            if not has_pin():
+                git(*no_hooks, "fetch", "--quiet", "origin", commit, cwd=clone)
+        except ValueError as error:
+            return f"fetch failed: {error}"
+    if not (published or on_origin()):
+        return "HEAD is not on origin"
+    # Unlike reset, checkout can refuse to replace ignored files.
+    target = ["-B", branch.removeprefix("refs/heads/")] if branch != "HEAD" else ["--detach"]
+    try:
+        git(*no_hooks, "checkout", "--quiet", "--no-overwrite-ignore", *target, commit, cwd=clone)
+    except ValueError as error:
+        return str(error)
+    return None
 
 
 def discard(path: Path) -> None:
@@ -368,7 +431,9 @@ def reconcile(args: argparse.Namespace, state_dir: Path) -> None:
                 raise ValueError(f"{group}/{name}: missing/stale lock; run update {group} {name}")
             if name in heads:
                 head, dirty = heads[name]
-                print(f"{group}/{name}: linked {linked[name]} at {head[:12]}"
+                pinned = (f", pinned {pin['commit'][:12]}"
+                          if valid and not updating and head != pin["commit"] else "")
+                print(f"{group}/{name}: linked {linked[name]} at {head[:12]}{pinned}"
                       f"{' (dirty)' if dirty else ''}")
                 continue
             if name in observations:
@@ -408,8 +473,6 @@ def reconcile(args: argparse.Namespace, state_dir: Path) -> None:
                         print(f"pin {group}/{name} {commit}")
                     else:
                         commit = pins[name]["commit"]
-                    if heads[name][0] != commit:
-                        print(f"{group}/{name}: linked clone is not at the pinned commit")
                     new_pins[name] = {**repo, "commit": commit}
                     continue
                 commit = None if updating else pins[name]["commit"]
@@ -463,6 +526,17 @@ def reconcile(args: argparse.Namespace, state_dir: Path) -> None:
             for staging, _ in prepared.values():
                 if staging.exists():
                     shutil.rmtree(staging)
+
+        # Clones move last: a fetch failing in one leaves the installs and lock complete.
+        for name, (head, _) in heads.items():
+            commit = new_pins[name]["commit"]
+            if head == commit:
+                continue
+            reason = follow(Path(linked[name]), repos[name], commit)
+            if reason:
+                print(f"{group}/{name}: linked clone left at {head[:12]}: {reason}")
+            else:
+                print(f"move {group}/{name} {commit}")
 
 
 def main() -> int:

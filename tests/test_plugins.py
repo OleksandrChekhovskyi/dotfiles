@@ -296,31 +296,187 @@ class PluginsTest(unittest.TestCase):
         # The recreated ref must not make the checkout look modified.
         self.assertIn("ok", self.run_tool("status", "vim").stdout)
 
-    def test_sync_keeps_a_linked_clone_and_its_pin(self) -> None:
+    def pin(self, commit: str) -> None:
+        lock = json.loads(self.lock.read_text())
+        lock["vim"]["sample"]["commit"] = commit
+        self.lock.write_text(json.dumps(lock))
+
+    def linked_clone(self) -> Path:
         self.install()
         clone = self.clone()
+        self.git("config", "user.email", "test@example.invalid", cwd=clone)
+        self.git("config", "user.name", "Test", cwd=clone)
         self.run_tool("link", "vim", "sample", str(clone))
-        self.assertTrue((self.target / "sample").is_symlink())
+        return clone
+
+    def test_sync_keeps_a_dirty_linked_clone(self) -> None:
+        clone = self.linked_clone()
+        self.pin(self.commit("second"))
         (clone / "file").write_text("work in progress")
         (clone / "untracked").write_text("keep me")
+        self.assertIn("pinned", self.run_tool("status", "vim").stdout)
         output = self.run_tool("sync", "vim").stdout
-        self.assertIn("linked", output)
-        self.assertIn("dirty", output)
+        self.assertIn("(dirty)", output)
+        self.assertIn("left at", output)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone), self.first)
         self.assertEqual((clone / "file").read_text(), "work in progress")
         self.assertEqual((clone / "untracked").read_text(), "keep me")
-        self.assertEqual(json.loads(self.lock.read_text())["vim"]["sample"]["commit"], self.first)
 
-    def test_update_pins_the_remote_and_reports_a_diverged_clone(self) -> None:
-        self.install()
-        clone = self.clone()
-        self.run_tool("link", "vim", "sample", str(clone))
+    def test_update_pins_the_remote_and_moves_a_linked_clone(self) -> None:
+        clone = self.linked_clone()
         second = self.commit("second")
         output = self.run_tool("update", "vim").stdout
+        self.assertIn(f"move vim/sample {second}", output)
         self.assertEqual(json.loads(self.lock.read_text())["vim"]["sample"]["commit"], second)
-        self.assertIn("not at the pinned commit", output)
+        self.assertEqual(self.git("rev-parse", "main", cwd=clone), second)
+        self.assertEqual((clone / "file").read_text(), "second")
         self.assertTrue((self.target / "sample").is_symlink())
-        self.git("pull", "--ff-only", cwd=clone)
-        self.assertNotIn("not at the pinned commit", self.run_tool("sync", "vim").stdout)
+
+    def rebased_clone(self) -> tuple[Path, str]:
+        self.commit("second")
+        clone = self.linked_clone()
+        self.git("reset", "--hard", self.first)
+        rewritten = self.commit("rewritten")
+        self.pin(rewritten)
+        return clone, rewritten
+
+    def test_sync_resets_a_linked_branch_to_a_rebased_pin(self) -> None:
+        clone, rewritten = self.rebased_clone()
+        self.assertIn(f"move vim/sample {rewritten}", self.run_tool("sync", "vim").stdout)
+        self.assertEqual(self.git("rev-parse", "main", cwd=clone), rewritten)
+        self.assertEqual(self.git("rev-parse", "main@{u}", cwd=clone), rewritten)
+        self.assertNotIn("move", self.run_tool("sync", "vim").stdout)
+
+    def test_sync_follows_a_rebased_pin_the_clone_already_fetched(self) -> None:
+        clone = self.linked_clone()
+        self.commit("second")
+        self.git("pull", "--quiet", "--ff-only", cwd=clone)
+        self.git("reset", "--hard", self.first)
+        rewritten = self.commit("rewritten")
+        self.pin(rewritten)
+        self.git("fetch", "--quiet", cwd=clone)
+        self.assertIn(f"move vim/sample {rewritten}", self.run_tool("sync", "vim").stdout)
+        self.assertEqual(self.git("rev-parse", "main", cwd=clone), rewritten)
+
+    def test_sync_fetches_a_pin_no_origin_branch_contains(self) -> None:
+        clone = self.linked_clone()
+        second = self.commit("second")
+        self.pin(second)
+        self.git("reset", "--hard", self.first)
+        self.assertIn(f"move vim/sample {second}", self.run_tool("sync", "vim").stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone), second)
+
+    def test_sync_moves_a_detached_linked_clone(self) -> None:
+        clone = self.linked_clone()
+        self.git("checkout", "--quiet", "--detach", cwd=clone)
+        second = self.commit("second")
+        self.pin(second)
+        self.run_tool("sync", "vim")
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone), second)
+        self.assertEqual(self.git("rev-parse", "main", cwd=clone), self.first)
+
+    def test_sync_keeps_a_linked_clone_whose_work_is_not_on_origin(self) -> None:
+        clone = self.linked_clone()
+        self.pin(self.commit("second"))
+        self.git("checkout", "--quiet", "-b", "feature", cwd=clone)
+        self.assertIn("feature does not track", self.run_tool("sync", "vim").stdout)
+        self.git("checkout", "--quiet", "main", cwd=clone)
+        (clone / "file").write_text("local")
+        self.git("commit", "--quiet", "-am", "local", cwd=clone)
+        local = self.git("rev-parse", "HEAD", cwd=clone)
+        self.assertIn("HEAD is not on origin", self.run_tool("sync", "vim").stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone), local)
+
+    def test_sync_keeps_a_linked_clone_during_a_git_operation(self) -> None:
+        clone = self.linked_clone()
+        self.pin(self.commit("second"))
+        (clone / ".git/rebase-merge").mkdir()
+        self.assertIn("operation is in progress", self.run_tool("sync", "vim").stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone), self.first)
+
+    def test_sync_keeps_ignored_files_the_pin_would_overwrite(self) -> None:
+        clone = self.linked_clone()
+        (clone / ".git/info/exclude").write_text("local\n")
+        (clone / "local").write_text("mine")
+        (self.remote / "local").mkdir()
+        (self.remote / "local/config").write_text("upstream")
+        self.git("add", "local")
+        self.git("commit", "-m", "local")
+        self.pin(self.git("rev-parse", "HEAD"))
+        self.assertIn("would be overwritten", self.run_tool("sync", "vim").stdout)
+        self.assertEqual((clone / "local").read_text(), "mine")
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone), self.first)
+
+    def test_sync_replaces_a_tracked_directory_with_a_file(self) -> None:
+        (self.remote / "doc").mkdir()
+        (self.remote / "doc/a").write_text("a")
+        self.git("add", "doc")
+        self.git("commit", "-m", "doc")
+        clone = self.linked_clone()
+        self.git("rm", "-r", "--quiet", "doc")
+        (self.remote / "doc").write_text("flat")
+        self.git("add", "doc")
+        self.git("commit", "-m", "flat")
+        self.pin(self.git("rev-parse", "HEAD"))
+        self.assertIn("move vim/sample", self.run_tool("sync", "vim").stdout)
+        self.assertEqual((clone / "doc").read_text(), "flat")
+
+    def test_sync_follows_a_rebase_from_behind_the_old_tip(self) -> None:
+        clone = self.linked_clone()
+        second = self.commit("second")
+        self.commit("third")
+        self.git("pull", "--quiet", "--ff-only", cwd=clone)
+        self.git("reset", "--quiet", "--hard", second, cwd=clone)
+        self.git("reset", "--hard", self.first)
+        rewritten = self.commit("rewritten")
+        self.pin(rewritten)
+        self.git("fetch", "--quiet", cwd=clone)
+        self.assertIn(f"move vim/sample {rewritten}", self.run_tool("sync", "vim").stdout)
+        self.assertEqual(self.git("rev-parse", "main", cwd=clone), rewritten)
+
+    def test_sync_finds_commits_published_after_the_last_fetch(self) -> None:
+        clone = self.linked_clone()
+        (clone / "file").write_text("side")
+        self.git("commit", "--quiet", "-am", "side", cwd=clone)
+        self.git("push", "--quiet", str(self.remote), "HEAD:refs/heads/side", cwd=clone)
+        second = self.commit("second")
+        self.pin(second)
+        self.assertIn(f"move vim/sample {second}", self.run_tool("sync", "vim").stdout)
+        self.assertEqual(self.git("rev-parse", "main", cwd=clone), second)
+
+    def test_sync_keeps_a_linked_clone_ahead_of_its_pin(self) -> None:
+        clone = self.linked_clone()
+        self.commit("second")
+        self.git("pull", "--quiet", "--ff-only", cwd=clone)
+        offline = self.root / "offline"
+        self.remote.rename(offline)
+        self.assertIn("ahead of the pin", self.run_tool("sync", "vim").stdout)
+        self.assertEqual((clone / "file").read_text(), "second")
+
+    def test_sync_moves_a_clone_offline_and_reports_a_failed_fetch(self) -> None:
+        clone = self.linked_clone()
+        second = self.commit("second")
+        self.pin(second)
+        offline = self.root / "offline"
+        self.remote.rename(offline)
+        self.assertIn("fetch failed", self.run_tool("sync", "vim").stdout)
+        offline.rename(self.remote)
+        self.git("fetch", "--quiet", cwd=clone)
+        self.remote.rename(offline)
+        self.assertIn(f"move vim/sample {second}", self.run_tool("sync", "vim").stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone), second)
+
+    def test_sync_moves_a_clone_without_running_its_hooks(self) -> None:
+        clone = self.linked_clone()
+        marker = self.root / "hook-ran"
+        for name in ("reference-transaction", "post-checkout"):
+            hook = clone / ".git/hooks" / name
+            hook.write_text(f"#!/bin/sh\ntouch '{marker}'\nexit 1\n")
+            hook.chmod(0o755)
+        second = self.commit("second")
+        self.pin(second)
+        self.assertIn(f"move vim/sample {second}", self.run_tool("sync", "vim").stdout)
+        self.assertFalse(marker.exists())
 
     def test_unlink_restores_the_pinned_checkout(self) -> None:
         self.install()
