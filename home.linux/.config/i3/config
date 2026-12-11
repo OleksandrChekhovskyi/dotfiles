@@ -177,6 +177,9 @@ bar {
     colors {
         statusline #ffffff
         background #323232
+        # The default border matches the bar, so the visible workspace on an unfocused
+        # output would lose the frame the focused one has.
+        active_workspace #8a9295 #5f676a #ffffff
         inactive_workspace #323232 #323232 #aaaaaa
     }
 }
