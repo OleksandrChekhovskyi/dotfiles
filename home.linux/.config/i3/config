@@ -126,6 +126,7 @@ bindcode $mod+32 layout toggle split
 bindcode $mod+41 fullscreen toggle
 bindcode $mod+55 floating toggle
 bindcode $mod+Shift+55 focus mode_toggle
+bindcode $mod+Control+55 sticky toggle
 bindcode $mod+38 focus parent
 bindcode $mod+Shift+48 move scratchpad
 bindcode $mod+48 scratchpad show

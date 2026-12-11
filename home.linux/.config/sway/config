@@ -125,6 +125,7 @@ bindsym --to-code $mod+o layout toggle split
 bindsym --to-code $mod+f fullscreen
 bindsym --to-code $mod+v floating toggle
 bindsym --to-code $mod+Shift+v focus mode_toggle
+bindsym --to-code $mod+Control+v sticky toggle
 bindsym --to-code $mod+a focus parent
 bindsym --to-code $mod+Shift+apostrophe move scratchpad
 bindsym --to-code $mod+apostrophe scratchpad show
