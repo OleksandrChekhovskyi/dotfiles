@@ -173,8 +173,8 @@ bar {
     position top
     status_command exec desktop-status --follow
     tray_output none
-    # Inset the clock from the screen edge, as i3's bar padding does.
-    status_edge_padding 10
+    # desktop-status insets the clock from the screen edge, so drop the default 3px.
+    status_edge_padding 0
 
     colors {
         statusline #ffffff

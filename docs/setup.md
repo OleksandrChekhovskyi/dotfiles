@@ -121,7 +121,8 @@ Both use `~/.local/share/wallpaper` as the wallpaper, or black without it. Make 
 any image (`ln -s ~/Pictures/beach.jpg ~/.local/share/wallpaper`) and reload. swaylock shows it
 too; i3lock locks to black, as it reads only PNG. To give one sway output its own image, add
 `output eDP-1 bg ~/Pictures/other.jpg fill` to sway's `local.conf`. i3 relies on `feh`,
-`i3lock`, and `xss-lock` for the wallpaper and locking.
+`i3lock`, and `xss-lock` for the wallpaper and locking, and on `xprop` to stop the night light
+when the X server exits.
 
 Both warm the screen at night with `gammastep`, through `night-light`, which takes sunrise and
 sunset from the location of the time zone's principal city, such as Kyiv for `Europe/Kyiv`.

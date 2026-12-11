@@ -38,4 +38,14 @@ if [ -z "$location" ]; then
     echo "night-light: the time zone has no known location; set NIGHT_LIGHT_LOCATION" >&2
     exit 1
 fi
+
+# gammastep's X method never checks its connection for errors, so it would outlive the X server
+# and record its period over a later session's. xprop -spy exits with the server; then stop
+# gammastep, which this shell becomes, unless it has exited and left its PID to another process.
+if [ -z "$WAYLAND_DISPLAY" ] && [ -n "$DISPLAY" ] && command -v xprop >/dev/null; then
+    (
+        xprop -root -spy _NET_SUPPORTING_WM_CHECK
+        [ "$(cat "/proc/$$/comm" 2>/dev/null)" = gammastep ] && kill "$$"
+    ) </dev/null >/dev/null 2>&1 &
+fi
 exec gammastep -l "$location" "$@"

@@ -175,18 +175,20 @@ class DesktopStatusTest(unittest.TestCase):
         text = write.call_args.args[0]
         self.assertTrue(text.endswith(",\n"))
         blocks = {block["name"]: block for block in json.loads(text[:-2])}
-        self.assertEqual(list(blocks), ["title", "battery", "volume", "network", "clock"])
+        self.assertEqual(list(blocks), ["title", "battery", "volume", "network", "clock", "edge"])
         self.assertEqual(blocks["title"]["color"], GLOBALS["TITLE_COLOR"])
         self.assertEqual(blocks["battery"]["color"], GLOBALS["ALERT"])
         self.assertEqual(blocks["volume"]["color"], GLOBALS["INACTIVE"])
         self.assertEqual(blocks["volume"]["min_width"], "\U000f057e 99%")
         self.assertEqual(blocks["network"]["color"], GLOBALS["INACTIVE"])
         self.assertNotIn("color", blocks["clock"])
-        # Wider gaps set the title, the status blocks, and the clock apart.
+        # Wider gaps set the title, the status blocks, and the clock apart, and a blank block
+        # rather than bar padding insets the clock from the screen edge.
         self.assertEqual(
             [(block["separator"], block["separator_block_width"]) for block in blocks.values()],
-            [(False, 28), (False, 14), (False, 14), (False, 28), (False, 0)],
+            [(False, 28), (False, 14), (False, 14), (False, 28), (False, 0), (False, 0)],
         )
+        self.assertEqual((blocks["edge"]["full_text"], blocks["edge"]["min_width"]), ("\u200b", 10))
 
     def test_icons_are_raised_and_keep_the_text_height(self) -> None:
         self.battery("BAT0", capacity="80", status="Discharging")

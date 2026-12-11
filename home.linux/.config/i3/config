@@ -174,8 +174,6 @@ bar {
     position top
     status_command exec desktop-status --follow
     tray_output none
-    # Inset the clock from the screen edge. Order: top right bottom left.
-    padding 0 10px 0 0
 
     colors {
         statusline #ffffff

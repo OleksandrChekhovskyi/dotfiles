@@ -51,6 +51,16 @@ TWILIGHT = "\U000f059a"
 BLOCK_GAP = 14
 SECTION_GAP = 28
 TEXT_GAP = "   "
+# An empty block at the end insets the clock from the screen edge. i3bar's right padding would
+# shift the drawn status line but not where clicks land, leaving them that far off.
+EDGE_PADDING = 10
+EDGE: Block = {
+    "name": "edge",
+    "full_text": "\u200b",  # i3bar skips empty blocks, even with a min_width.
+    "min_width": EDGE_PADDING,
+    "separator": False,
+    "separator_block_width": 0,
+}
 TITLE_COLOR = "#aaaaaa"
 INACTIVE = "#888888"
 ALERT = "#ff6b6b"
@@ -461,9 +471,9 @@ def show(state: State) -> None:
         BLOCK_GAP if section(block) == section(following) else SECTION_GAP
         for block, following in zip(items, items[1:])
     ]
-    # The last block's gap is replaced by the bar's padding at the screen edge.
+    # The last block's gap gives way to the edge padding.
     items = [protocol_block(block, gap) for block, gap in zip(items, [*gaps, 0])]
-    write(json.dumps(items, ensure_ascii=False) + ",\n")
+    write(json.dumps([*items, EDGE], ensure_ascii=False) + ",\n")
 
 
 def click(event: dict[str, Any]) -> list[str]:
