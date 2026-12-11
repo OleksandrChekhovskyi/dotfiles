@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Ask every window to close, then exit Sway or i3 once they are gone.
+
+The exit command alone drops all client connections at once, so apps neither save their state
+nor ask about unsaved work. Windows still open after TIMEOUT_SECONDS, such as one waiting on a
+save prompt, get a nag bar that offers to exit anyway; the session still ends once they close,
+unless the bar is dismissed first.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+from typing import IO, Any, NamedTuple
+
+TIMEOUT_SECONDS = 10
+POLL_SECONDS = 0.2
+
+
+class Session(NamedTuple):
+    msg: str
+    socket_variable: str
+    nag: str
+    # A nag bar button that runs its action without a terminal; swaynag's -Z also dismisses it.
+    nag_button: str
+
+
+SESSIONS = {
+    "sway": Session("swaymsg", "SWAYSOCK", "swaynag", "-Z"),
+    "i3": Session("i3-msg", "I3SOCK", "i3-nagbar", "-B"),
+}
+
+
+def window_ids(node: Any) -> Iterator[int]:
+    """Yield the con ids of the windows in a get_tree reply."""
+    # i3 docks its bars and nag bars here; a cancelled exit should keep them.
+    if node.get("type") == "dockarea":
+        return
+    # Sway reports a pid for its views and X11 window ids for Xwayland; i3 has X11 ids only.
+    if "pid" in node or node.get("window"):
+        yield node["id"]
+    for child in node.get("nodes", []) + node.get("floating_nodes", []):
+        yield from window_ids(child)
+
+
+def open_windows(session: Session) -> list[int]:
+    tree = json.loads(subprocess.check_output([session.msg, "-t", "get_tree"]))
+    return list(window_ids(tree))
+
+
+def lock(session: Session) -> IO[str] | None:
+    """Return a lock held while this exit runs, or None if another exit of the session holds it."""
+    socket = Path(os.environ[session.socket_variable]).name
+    file = (Path(os.environ["XDG_RUNTIME_DIR"]) / f"wm-exit-{socket}.lock").open("w")
+    try:
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        file.close()
+        return None
+    return file
+
+
+def wait_for_close(session: Session, ids: list[int], stop: Callable[[], bool]) -> list[int]:
+    """Poll until all windows close or stop() is true, and return the ones still open."""
+    while ids and not stop():
+        time.sleep(POLL_SECONDS)
+        ids = open_windows(session)
+    return ids
+
+
+def main() -> None:
+    # Sway's sockets leak into an i3 started from it, so the binding names its window manager.
+    if len(sys.argv) != 2 or sys.argv[1] not in SESSIONS:
+        sys.exit("Usage: wm-exit sway|i3")
+    session = SESSIONS[sys.argv[1]]
+    # Nothing shows while windows close, so the exit may be confirmed again. A second attempt
+    # would wait on its own bar and could end a session whose first bar was dismissed.
+    held = lock(session)
+    if held is None:
+        return
+    ids = open_windows(session)
+    if ids:
+        # A window may close before its kill arrives, which fails that command alone.
+        kills = "; ".join(f"[con_id={con}] kill" for con in ids)
+        subprocess.run([session.msg, kills], stdout=subprocess.DEVNULL, check=False)
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    ids = wait_for_close(session, ids, lambda: time.monotonic() >= deadline)
+    if ids:
+        message = f"{len(ids)} window{'s' if len(ids) > 1 else ''} still open. Exit anyway?"
+        nag = subprocess.Popen(
+            [
+                session.nag,
+                "-t",
+                "warning",
+                "-m",
+                message,
+                session.nag_button,
+                "Exit anyway",
+                f"{session.msg} exit",
+            ]
+        )
+        ids = wait_for_close(session, ids, lambda: nag.poll() is not None)
+        # The bar may be dismissed while the last window closes.
+        if ids or nag.poll() is not None:
+            return
+    os.execlp(session.msg, session.msg, "exit")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"wm-exit: {exc}")

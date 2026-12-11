@@ -9,6 +9,7 @@ include = [
     "**/*.py",
     "home.linux/.local/bin/desktop-status",
     "home.linux/.local/bin/sway-brightness",
+    "home.linux/.local/bin/wm-exit",
 ]
 
 [rules]

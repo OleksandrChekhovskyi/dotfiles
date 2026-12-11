@@ -6,6 +6,7 @@ include = [
     "*.py",
     "home.linux/.local/bin/desktop-status",
     "home.linux/.local/bin/sway-brightness",
+    "home.linux/.local/bin/wm-exit",
 ]
 line-length = 100
 # The oldest Python the scripts run on: macOS ships 3.9 with the command-line tools.

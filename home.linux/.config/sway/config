@@ -38,7 +38,7 @@ bindsym --no-repeat $mod+Escape exec swaylock -f -c 000000
 floating_modifier $mod normal
 bindsym --to-code $mod+Shift+r reload
 bindsym --to-code $mod+Shift+q exec swaynag -t warning \
-    -m 'Exit sway and end this Wayland session?' -B 'Yes, exit sway' 'swaymsg exit'
+    -m 'Close all windows and exit sway?' -Z 'Exit sway' 'wm-exit sway'
 
 # Focus and movement
 # Keyboard focus and the pointer move independently: neither follows the other

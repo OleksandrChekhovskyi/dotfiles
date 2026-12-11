@@ -27,8 +27,10 @@ bindcode $mod+24 kill
 bindcode $mod+40 exec --no-startup-id rofi -show drun -show-icons -terminal $term -dpi 0
 floating_modifier $mod
 bindcode $mod+Shift+27 reload
-bindcode $mod+Shift+24 exec --no-startup-id i3-nagbar -t warning \
-    -m 'Exit i3 and end this X11 session?' -B 'Yes, exit i3' 'i3-msg exit'
+# i3 ends a command at any comma or semicolon, even inside shell quotes, so this one has none.
+# i3-nagbar has no button that dismisses it; the shell execs into the bar, so $$ is its pid.
+bindcode $mod+Shift+24 exec --no-startup-id exec i3-nagbar -t warning \
+    -m 'Close all windows and exit i3?' -B 'Exit i3' "kill $$ && wm-exit i3"
 
 # Focus and movement
 # Keyboard focus and the pointer move independently: neither follows the other
