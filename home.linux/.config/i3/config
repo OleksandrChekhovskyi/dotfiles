@@ -20,14 +20,14 @@ set $down 44
 set $up 45
 set $right 46
 
-# Session shortcuts (q: close, d: launcher, c: reload, e: exit)
+# Session shortcuts (q: close, d: launcher, Shift+r: reload, Shift+q: exit)
 bindsym $mod+Return exec --no-startup-id $term
-bindcode $mod+Shift+24 kill
+bindcode $mod+24 kill
 # Use the X server's screen DPI instead of rofi's 96 DPI default.
 bindcode $mod+40 exec --no-startup-id rofi -show drun -show-icons -terminal $term -dpi 0
 floating_modifier $mod
-bindcode $mod+Shift+54 reload
-bindcode $mod+Shift+26 exec --no-startup-id i3-nagbar -t warning \
+bindcode $mod+Shift+27 reload
+bindcode $mod+Shift+24 exec --no-startup-id i3-nagbar -t warning \
     -m 'Exit i3 and end this X11 session?' -B 'Yes, exit i3' 'i3-msg exit'
 
 # Focus and movement
@@ -88,9 +88,11 @@ for_window [class="^mpv$"] floating enable
 for_window [class="^imv$"] floating enable
 for_window [class="^firefox$" title="^Picture-in-Picture$"] floating enable, sticky enable
 
-# Layout and scratchpad (b/v: split, s/w/e: layout, f: fullscreen, a: parent)
-bindcode $mod+56 split h
-bindcode $mod+55 split v
+# Layout and scratchpad (s/w/e: layout, f: fullscreen, a: parent, ': scratchpad)
+# Split keys match tmux and Neovim: - opens the next window below, \ or | to the right.
+bindcode $mod+20 split v
+bindcode $mod+51 split h
+bindcode $mod+Shift+51 split h
 bindcode $mod+39 layout stacking
 bindcode $mod+25 layout tabbed
 bindcode $mod+26 layout toggle split
@@ -98,8 +100,8 @@ bindcode $mod+41 fullscreen toggle
 bindsym $mod+Shift+space floating toggle
 bindsym $mod+space focus mode_toggle
 bindcode $mod+38 focus parent
-bindsym $mod+Shift+minus move scratchpad
-bindsym $mod+minus scratchpad show
+bindcode $mod+Shift+48 move scratchpad
+bindcode $mod+48 scratchpad show
 
 # Resize mode (r)
 mode "resize" {
