@@ -1,6 +1,7 @@
 # X11 counterpart to the Sway config.
 set $mod Mod4
 set $term alacritty-window
+set $browser firefox
 font pango:monospace 9
 
 # Keyboard
@@ -20,11 +21,14 @@ set $down 44
 set $up 45
 set $right 46
 
-# Session shortcuts (q: close, d: launcher, Shift+r: reload, Shift+q: exit)
+# Session shortcuts (space: launcher, b: browser, e: files, q: close, Shift+r/q: reload/exit)
 bindsym $mod+Return exec --no-startup-id $term
 bindcode $mod+24 kill
 # Use the X server's screen DPI instead of rofi's 96 DPI default.
-bindcode $mod+40 exec --no-startup-id rofi -show drun -show-icons -terminal $term -dpi 0
+bindsym $mod+space exec --no-startup-id rofi -show drun -show-icons -terminal $term -dpi 0
+bindcode $mod+56 exec --no-startup-id $browser
+# Open the home folder in the default file manager.
+bindcode $mod+26 exec --no-startup-id xdg-open ~
 floating_modifier $mod
 bindcode $mod+Shift+27 reload
 # i3 ends a command at any comma or semicolon, even inside shell quotes, so this one has none.
@@ -94,17 +98,18 @@ for_window [class="^mpv$"] floating enable
 for_window [class="^imv$"] floating enable
 for_window [class="^firefox$" title="^Picture-in-Picture$"] floating enable, sticky enable
 
-# Layout and scratchpad (s/w/e: layout, f: fullscreen, a: parent, ': scratchpad)
+# Layout and scratchpad (t/s/o: layout, f: fullscreen, v: floating, a: parent, ': scratchpad)
 # Split keys match tmux and Neovim: - opens the next window below, \ or | to the right.
+# t and s switch to tabs or a stack and, pressed again, back to the split; o flips its direction.
 bindcode $mod+20 split v
 bindcode $mod+51 split h
 bindcode $mod+Shift+51 split h
-bindcode $mod+39 layout stacking
-bindcode $mod+25 layout tabbed
-bindcode $mod+26 layout toggle split
+bindcode $mod+28 layout toggle tabbed split
+bindcode $mod+39 layout toggle stacking split
+bindcode $mod+32 layout toggle split
 bindcode $mod+41 fullscreen toggle
-bindsym $mod+Shift+space floating toggle
-bindsym $mod+space focus mode_toggle
+bindcode $mod+55 floating toggle
+bindcode $mod+Shift+55 focus mode_toggle
 bindcode $mod+38 focus parent
 bindcode $mod+Shift+48 move scratchpad
 bindcode $mod+48 scratchpad show

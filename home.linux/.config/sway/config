@@ -5,6 +5,7 @@ set $up k
 set $right l
 set $term alacritty-window
 set $menu rofi -show drun -show-icons -terminal $term
+set $browser firefox
 font pango:monospace 9
 
 # Displays and idle
@@ -33,7 +34,10 @@ input type:touchpad {
 # --to-code keeps letter shortcuts on US key positions in all layouts.
 bindsym $mod+Return exec $term
 bindsym --to-code $mod+q kill
-bindsym --to-code $mod+d exec $menu
+bindsym $mod+space exec $menu
+bindsym --to-code $mod+b exec $browser
+# Open the home folder in the default file manager.
+bindsym --to-code $mod+e exec xdg-open ~
 bindsym --no-repeat $mod+Escape exec swaylock -f -c 000000
 floating_modifier $mod normal
 bindsym --to-code $mod+Shift+r reload
@@ -106,15 +110,16 @@ for_window [app_id="^firefox$" title="^Picture-in-Picture$"] floating enable, st
 
 # Layout and scratchpad
 # Split keys match tmux and Neovim: - opens the next window below, \ or | to the right.
+# t and s switch to tabs or a stack and, pressed again, back to the split; o flips its direction.
 bindsym --to-code $mod+minus splitv
 bindsym --to-code $mod+backslash splith
 bindsym --to-code $mod+Shift+backslash splith
-bindsym --to-code $mod+s layout stacking
-bindsym --to-code $mod+w layout tabbed
-bindsym --to-code $mod+e layout toggle split
+bindsym --to-code $mod+t layout toggle tabbed split
+bindsym --to-code $mod+s layout toggle stacking split
+bindsym --to-code $mod+o layout toggle split
 bindsym --to-code $mod+f fullscreen
-bindsym $mod+Shift+space floating toggle
-bindsym $mod+space focus mode_toggle
+bindsym --to-code $mod+v floating toggle
+bindsym --to-code $mod+Shift+v focus mode_toggle
 bindsym --to-code $mod+a focus parent
 bindsym --to-code $mod+Shift+apostrophe move scratchpad
 bindsym --to-code $mod+apostrophe scratchpad show
