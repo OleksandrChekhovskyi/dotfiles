@@ -1,6 +1,11 @@
 #!/bin/sh
 # Start sway from a TTY, setting the desktop name a login manager takes from sway.desktop.
 # Sway's clients look up sway-mimeapps.list by it.
-XDG_CURRENT_DESKTOP=sway:wlroots
-export XDG_CURRENT_DESKTOP
+export XDG_CURRENT_DESKTOP=sway:wlroots
+
+# Style Qt apps as Plasma does, with the color scheme chosen in its settings. Sway passes
+# only its own variables to systemd and D-Bus activation.
+export QT_QPA_PLATFORMTHEME=kde
+dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME
+
 exec sway "$@"

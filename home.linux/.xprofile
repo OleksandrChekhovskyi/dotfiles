@@ -3,8 +3,10 @@
 # Use XInput2 in Firefox for smooth and touchpad scrolling under X11.
 export MOZ_USE_XINPUT2=1
 
+# Style Qt apps as Plasma does, with the color scheme chosen in its settings.
+export QT_QPA_PLATFORMTHEME=kde
+
 # The X session hooks pass only DISPLAY and XAUTHORITY to systemd and D-Bus activation, but
-# portals and user units also key on the desktop name.
-if [ -n "${XDG_CURRENT_DESKTOP-}" ]; then
-    dbus-update-activation-environment --systemd XDG_CURRENT_DESKTOP
-fi
+# portals and user units also key on the desktop name, and activated Qt apps need the theme.
+dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME \
+    ${XDG_CURRENT_DESKTOP:+XDG_CURRENT_DESKTOP}

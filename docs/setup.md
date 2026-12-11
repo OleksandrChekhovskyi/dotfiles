@@ -136,6 +136,11 @@ immediately.
 Login managers set `XDG_CURRENT_DESKTOP` from the session file; neither window manager sets it
 itself. From a TTY, start sway with `start-sway` and i3 with `startx`, which do the same.
 
+`start-sway` and `~/.xprofile` also set `QT_QPA_PLATFORMTHEME=kde`, so Qt apps use Plasma's
+widget style and the color scheme saved in `~/.config/kdeglobals`, such as Breeze Dark. This
+needs `plasma-integration`; without it Qt falls back to its own light style. A login manager
+that starts sway directly skips `start-sway`, and the theme with it.
+
 These sessions open folders in pcmanfm-qt; install `gvfs` for its trash and removable drives.
 
 ## Agent skills
