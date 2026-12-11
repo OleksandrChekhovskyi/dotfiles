@@ -86,7 +86,10 @@ bindsym $mod+Shift+8 move container to workspace number 8
 bindsym $mod+Shift+9 move container to workspace number 9
 bindsym $mod+Shift+0 move container to workspace number 10
 
-# Hide the edge borders of a lone tiled window, but keep its title bar.
+# The bar shows the focused window's title instead of title bars; tabbed and stacked
+# containers keep their tabs. A lone tiled window also hides its border.
+default_border pixel
+default_floating_border pixel
 smart_borders on
 
 # Layout and scratchpad
@@ -140,6 +143,9 @@ bindsym Print exec grim
 bar {
     position top
     status_command exec desktop-status --follow
+    tray_output none
+    # Inset the clock from the screen edge, as i3's bar padding does.
+    status_edge_padding 10
 
     colors {
         statusline #ffffff

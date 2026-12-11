@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
-"""Plain-text status for i3bar and swaybar."""
+"""Status blocks for swaybar and i3bar.
+
+--follow, the default, streams the i3bar JSON protocol and handles clicks; --once prints a single
+plain-text line for debugging.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+import ctypes
+import ctypes.util
 from datetime import datetime
+from functools import cache
+from html import escape
+import json
 import os
 from pathlib import Path
 import re
@@ -14,14 +23,61 @@ import subprocess
 import sys
 import time
 from types import FrameType
-from typing import Optional
+from typing import Any, Protocol
 
 POWER_SUPPLY = Path("/sys/class/power_supply")
+XKB_RULES = Path("/usr/share/X11/xkb/rules/evdev.lst")
 COMMAND_ENV = {**os.environ, "LC_ALL": "C"}
 POLL_INTERVAL = 3
 
-# Battery, network, and Bluetooth segments, read once per poll; volume is read on every redraw.
-Details = tuple[list[str], Optional[str], Optional[str]]
+# Icons need a Nerd Font, such as Symbols Nerd Font, which Pango picks up through font fallback;
+# they take the bar's text color, unlike color emoji. Battery levels run from empty through 10-90%
+# to full.
+BATTERY_LEVELS = ("\U000f008e", *(chr(0xF007A + i) for i in range(9)), "\U000f0079")
+BATTERY_CHARGING = "\U000f0084"
+VOLUME = "\U000f057e"
+VOLUME_MUTED = "\U000f0581"
+WIFI = "\U000f05a9"
+ETHERNET = "\U000f0200"
+OFFLINE = "\U000f05aa"
+BLUETOOTH = "\U000f00af"
+KEYBOARD = "\U000f030c"
+
+# Gaps between blocks, in pixels, and the plain-text equivalent for --once. Pixel gaps also keep
+# spaces out of the icon font, which has no space glyph: swaybar draws those spaces as dots.
+BLOCK_GAP = 20
+SECTION_GAP = 40
+TEXT_GAP = "   "
+TITLE_COLOR = "#aaaaaa"
+INACTIVE = "#888888"
+ALERT = "#ff6b6b"
+TITLE_LENGTH = 80
+TITLE_SHORT_LENGTH = 30
+
+SINK = "@DEFAULT_AUDIO_SINK@"
+# Mouse buttons: 1 is left, 3 is right, and 4 and 5 scroll up and down. Volume clicks match the
+# volume keys in the Sway and i3 configs; layout clicks step through layouts.
+VOLUME_CLICKS = {
+    1: ("set-mute", SINK, "toggle"),
+    4: ("set-volume", "-l", "1.0", SINK, "5%+"),
+    5: ("set-volume", SINK, "5%-"),
+}
+LAYOUT_STEPS = {1: 1, 3: -1, 4: -1, 5: 1}
+
+# Xlib constants from X11/XKB.h.
+XKB_USE_CORE_KBD = 0x0100
+XKB_STATE_NOTIFY = 2
+XKB_GROUP_STATE_MASK = 1 << 4
+
+# Nerd Font icons sit about a pixel below the text's center, so raise them by one pixel, in Pango
+# units. Swaybar centers each block by its line height, which an icon alone makes shorter; a
+# zero-width space in the bar's font family keeps icon-only blocks at the height of the text.
+ICON_RISE = 1024
+TEXT_HEIGHT = '<span font_family="monospace">\u200b</span>'
+
+# An i3bar protocol block: full_text plus optional fields such as color and min_width. An icon,
+# if any, is kept apart from the text until the block is written.
+Block = dict[str, Any]
 
 
 def probe(*args: str) -> str:
@@ -48,8 +104,193 @@ def read_sysfs(path: Path) -> str:
         return ""
 
 
-def batteries(power_supply: Path) -> Iterator[str]:
-    for device in sorted(power_supply.glob("*")):
+def wm_command() -> str | None:
+    """The IPC client of the running window manager; Sway and i3 share the protocol."""
+    if os.environ.get("SWAYSOCK"):
+        return "swaymsg"
+    if os.environ.get("I3SOCK"):
+        return "i3-msg"
+    return None
+
+
+def wm_query(kind: str) -> Any:
+    command = wm_command()
+    if command is None:
+        return None
+    try:
+        return json.loads(probe(command, "-r", "-t", kind))
+    except ValueError:
+        return None
+
+
+def ellipsize(text: str, length: int) -> str:
+    return text if len(text) <= length else text[: length - 1] + "…"
+
+
+def window_title() -> list[Block]:
+    tree = wm_query("get_tree")
+    nodes = [tree] if isinstance(tree, dict) else []
+    while nodes:
+        node = nodes.pop()
+        if node.get("focused"):
+            # A focused workspace or output has no window title to show.
+            title = node.get("name") if node.get("type") in ("con", "floating_con") else None
+            if not title:
+                return []
+            return [
+                {
+                    "name": "title",
+                    "full_text": ellipsize(title, TITLE_LENGTH),
+                    "short_text": ellipsize(title, TITLE_SHORT_LENGTH),
+                    "color": TITLE_COLOR,
+                }
+            ]
+        nodes += node.get("nodes", []) + node.get("floating_nodes", [])
+    return []
+
+
+@cache
+def layout_codes(rules: Path) -> dict[str, str]:
+    """Map layout descriptions, such as "English (US)", to codes; variants map to their layout."""
+    codes: dict[str, str] = {}
+    section = ""
+    try:
+        lines = rules.read_text().splitlines()
+    except OSError:
+        return codes
+    for line in lines:
+        if line.startswith("! "):
+            section = line[2:]
+        elif section == "layout" and (match := re.fullmatch(r"\s+(\S+)\s+(.+)", line)):
+            codes[match[2]] = match[1]
+        elif section == "variant" and (match := re.fullmatch(r"\s+\S+\s+(\S+): (.+)", line)):
+            codes.setdefault(match[2], match[1])
+    return codes
+
+
+def sway_layout() -> str | None:
+    # Sway reports only layout descriptions, so map them back to their short codes.
+    for device in wm_query("get_inputs") or []:
+        if device.get("type") == "keyboard" and len(device.get("xkb_layout_names", [])) > 1:
+            name = device.get("xkb_active_layout_name") or ""
+            return layout_codes(XKB_RULES).get(name, name)
+
+
+@cache
+def libx11() -> ctypes.CDLL:
+    path = ctypes.util.find_library("X11")
+    if path is None:
+        raise OSError("libX11 is not installed")
+    x11 = ctypes.CDLL(path)
+    x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    for name in ("XCloseDisplay", "XConnectionNumber", "XFlush", "XPending"):
+        getattr(x11, name).argtypes = [ctypes.c_void_p]
+    x11.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    x11.XkbGetState.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p]
+    x11.XkbLockGroup.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint]
+    x11.XkbSelectEventDetails.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_uint,
+        ctypes.c_uint,
+        ctypes.c_ulong,
+        ctypes.c_ulong,
+    ]
+    return x11
+
+
+class Xkb:
+    """An X connection that reports and switches the core keyboard's layout group."""
+
+    def __init__(self) -> None:
+        self.x11 = libx11()
+        self.display = self.x11.XOpenDisplay(None)
+        if not self.display:
+            raise OSError("cannot open the X display")
+
+    @classmethod
+    def watch(cls) -> Xkb:
+        # A connection used only for change events: replies to queries on the same connection
+        # could pull an event into Xlib's queue, where select() no longer sees it.
+        xkb = cls()
+        xkb.x11.XkbSelectEventDetails(
+            xkb.display,
+            XKB_USE_CORE_KBD,
+            XKB_STATE_NOTIFY,
+            XKB_GROUP_STATE_MASK,
+            XKB_GROUP_STATE_MASK,
+        )
+        xkb.x11.XFlush(xkb.display)
+        return xkb
+
+    def group(self) -> int:
+        state = (ctypes.c_ubyte * 32)()  # Holds an XkbStateRec, whose first field is the group.
+        self.x11.XkbGetState(self.display, XKB_USE_CORE_KBD, state)
+        return state[0]
+
+    def lock(self, group: int) -> None:
+        self.x11.XkbLockGroup(self.display, XKB_USE_CORE_KBD, group)
+        self.x11.XFlush(self.display)
+
+    def fileno(self) -> int:
+        return self.x11.XConnectionNumber(self.display)
+
+    def read(self) -> list[str]:
+        event = (ctypes.c_long * 24)()  # Holds an XEvent.
+        changed = False
+        while self.x11.XPending(self.display):
+            self.x11.XNextEvent(self.display, event)
+            changed = True
+        return ["layout"] if changed else []
+
+    def close(self) -> None:
+        self.x11.XCloseDisplay(self.display)
+
+
+@cache
+def xkb() -> Xkb | None:
+    try:
+        return Xkb()
+    except OSError:
+        return None
+
+
+def x11_layouts() -> list[str]:
+    match = re.search(r"^layout:\s+(\S+)$", probe("setxkbmap", "-query"), re.MULTILINE)
+    return match[1].split(",") if match else []
+
+
+def x11_layout() -> str | None:
+    connection = xkb()
+    codes = x11_layouts()
+    if connection is not None and len(codes) > 1:
+        group = connection.group()
+        if group < len(codes):
+            return codes[group]
+
+
+def keyboard_layout() -> list[Block]:
+    # Sway also sets DISPLAY for Xwayland, whose layout does not follow Sway's.
+    if os.environ.get("SWAYSOCK"):
+        code = sway_layout()
+    elif os.environ.get("DISPLAY"):
+        code = x11_layout()
+    else:
+        code = None
+    return [{"name": "layout", "icon": KEYBOARD, "full_text": code.upper()}] if code else []
+
+
+def switch_layout(step: int) -> None:
+    if os.environ.get("SWAYSOCK"):
+        direction = "next" if step > 0 else "prev"
+        probe("swaymsg", "input", "type:keyboard", "xkb_switch_layout", direction)
+    elif (connection := xkb()) is not None and (count := len(x11_layouts())) > 1:
+        connection.lock((connection.group() + step) % count)
+
+
+def batteries() -> list[Block]:
+    blocks = []
+    for device in sorted(POWER_SUPPLY.glob("*")):
         if (
             read_sysfs(device / "type") != "Battery"
             or read_sysfs(device / "scope") == "Device"
@@ -60,96 +301,278 @@ def batteries(power_supply: Path) -> Iterator[str]:
         if not capacity.isdecimal():
             continue
         state = read_sysfs(device / "status")
-        marker = "⚡" if state == "Charging" else "🔋"
-        low = "!" if state == "Discharging" and int(capacity) <= 15 else ""
-        yield f"{marker} {capacity}%{low}"
+        level = min(int(capacity) + 5, 100) // 10
+        marker = BATTERY_CHARGING if state == "Charging" else BATTERY_LEVELS[level]
+        low = state == "Discharging" and int(capacity) <= 15
+        # No suffix means steady: full, or plugged in but held below full.
+        trend = {"Charging": "+", "Discharging": "!" if low else "-"}.get(state, "")
+        block = {
+            "name": "battery",
+            "instance": device.name,
+            "icon": marker,
+            "full_text": f"{capacity}%{trend}",
+        }
+        if low:
+            block["color"] = ALERT
+        blocks.append(block)
+    return blocks
 
 
-def volume() -> str | None:
-    output = probe("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
+def volume() -> list[Block]:
+    output = probe("wpctl", "get-volume", SINK)
     match = re.fullmatch(r"Volume: (\d+(?:\.\d+)?)( \[MUTED\])?", output.strip())
-    if match:
-        return "🔇" if match[2] else f"🔊 {round(float(match[1]) * 100)}%"
+    if not match:
+        return []
+    muted = bool(match[2])
+    block = {
+        "name": "volume",
+        "icon": VOLUME_MUTED if muted else VOLUME,
+        "full_text": f"{round(float(match[1]) * 100)}%",
+        # Keep neighbors in place across two-digit levels. Reserving room for 100% would leave a
+        # wide gap after the usual levels.
+        "min_width": f"{VOLUME} 99%",
+    }
+    if muted:
+        block["color"] = INACTIVE
+    return [block]
 
 
-def network() -> str | None:
+def network() -> list[Block]:
     links = set(probe("nmcli", "-g", "TYPE,STATE", "device", "status").splitlines())
-    for kind, label in (("ethernet", "Ethernet"), ("wifi", "Wi-Fi")):
+    for kind, icon in (("ethernet", ETHERNET), ("wifi", WIFI)):
         if {f"{kind}:connected", f"{kind}:connected (externally)"} & links:
-            return label
+            return [{"name": "network", "icon": icon, "full_text": ""}]
     if any(
         link.startswith(("ethernet:", "wifi:")) and not link.endswith(":unmanaged")
         for link in links
     ):
-        return "No Wi-Fi/LAN"
+        return [{"name": "network", "icon": OFFLINE, "full_text": "", "color": INACTIVE}]
+    return []
 
 
-def bluetooth() -> str | None:
+def bluetooth() -> list[Block]:
     output = probe("bluetoothctl", "devices", "Connected")
     count = sum(line.startswith("Device ") for line in output.splitlines())
-    if count:
-        return f"BT {count}"
+    return [{"name": "bluetooth", "icon": BLUETOOTH, "full_text": str(count)}] if count else []
 
 
-def desktop_details() -> Details:
-    return list(batteries(POWER_SUPPLY)), network(), bluetooth()
+# Segments in display order; the clock is formatted on every redraw.
+READERS: dict[str, Callable[[], list[Block]]] = {
+    "title": window_title,
+    "layout": keyboard_layout,
+    "battery": batteries,
+    "volume": volume,
+    "bluetooth": bluetooth,
+    "network": network,
+}
+State = dict[str, list[Block]]
 
 
-def status_line(details: Details | None = None) -> str:
-    battery, link, bt = desktop_details() if details is None else details
+def read_state() -> State:
+    return {name: read() for name, read in READERS.items()}
+
+
+def blocks(state: State) -> Iterator[Block]:
+    for name in READERS:
+        yield from state.get(name, [])
     now = datetime.now()
-    segments = [*battery, volume(), link, bt, f"{now:%Y-%m-%d} {now.hour}:{now:%M}"]
-    return "  │  ".join(segment for segment in segments if segment)
+    yield {"name": "clock", "full_text": f"{now:%Y-%m-%d} {now.hour}:{now:%M}"}
 
 
-def show(details: Details | None = None) -> None:
-    os.write(sys.stdout.fileno(), (status_line(details) + "\n").encode("utf-8"))
+def status_line(state: State | None = None) -> str:
+    state = read_state() if state is None else state
+    return TEXT_GAP.join(
+        " ".join(part for part in (block.get("icon"), block["full_text"]) if part)
+        for block in blocks(state)
+    )
+
+
+def write(text: str) -> None:
+    os.write(sys.stdout.fileno(), text.encode("utf-8"))
+
+
+def section(block: Block) -> str:
+    return block["name"] if block["name"] in ("title", "clock") else "status"
+
+
+def protocol_block(block: Block, gap: int) -> Block:
+    fields = {key: value for key, value in block.items() if key != "icon"}
+    fields.update(separator=False, separator_block_width=gap)
+    icon = block.get("icon")
+    if icon:
+        text = escape(block["full_text"], quote=False)
+        icon_markup = f'<span rise="{ICON_RISE}">{icon}</span>{TEXT_HEIGHT}'
+        fields.update(full_text=f"{icon_markup} {text}" if text else icon_markup, markup="pango")
+    return fields
+
+
+def show(state: State) -> None:
+    items = list(blocks(state))
+    gaps = [
+        BLOCK_GAP if section(block) == section(following) else SECTION_GAP
+        for block, following in zip(items, items[1:])
+    ]
+    # The last block's gap is replaced by the bar's padding at the screen edge.
+    items = [protocol_block(block, gap) for block, gap in zip(items, [*gaps, 0])]
+    write(json.dumps(items, ensure_ascii=False) + ",\n")
+
+
+def click(event: dict[str, Any]) -> list[str]:
+    """Run a block's click action; return the segments it changed."""
+    name, button = event.get("name"), event.get("button")
+    if name == "volume" and button in VOLUME_CLICKS:
+        probe("wpctl", *VOLUME_CLICKS[button])
+        return ["volume"]
+    if name == "layout" and button in LAYOUT_STEPS:
+        switch_layout(LAYOUT_STEPS[button])
+        return ["layout"]
+    return []
+
+
+class EventSource(Protocol):
+    def fileno(self) -> int: ...
+
+    # The segments to refresh; None once the source has closed.
+    def read(self) -> list[str] | None: ...
+
+    def close(self) -> None: ...
+
+
+class Lines:
+    """Complete lines read from a file descriptor."""
+
+    def __init__(self, fd: int) -> None:
+        self.fd = fd
+        self.pending = b""
+
+    def fileno(self) -> int:
+        return self.fd
+
+    def read_lines(self) -> list[bytes] | None:
+        chunk = os.read(self.fd, 4096)
+        if not chunk:
+            return None
+        lines, _, self.pending = (self.pending + chunk).rpartition(b"\n")
+        return lines.splitlines()
+
+
+class Subscription(Lines):
+    """Event lines from a long-running command, each refreshing the given segments."""
+
+    def __init__(
+        self, args: list[str], segments: list[str], relevant: Callable[[bytes], bool]
+    ) -> None:
+        self.process = subprocess.Popen(
+            args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=COMMAND_ENV
+        )
+        stream = self.process.stdout
+        assert stream is not None  # The command always starts with stdout=PIPE.
+        super().__init__(stream.fileno())
+        self.segments = segments
+        self.relevant = relevant
+
+    def read(self) -> list[str] | None:
+        lines = self.read_lines()
+        if lines is None:
+            return None
+        return self.segments if any(map(self.relevant, lines)) else []
+
+    def close(self) -> None:
+        self.process.kill()
+        if self.process.stdout is not None:
+            self.process.stdout.close()
+        self.process.wait()
+
+
+class Clicks(Lines):
+    """Click events that the bar writes to standard input as an endless JSON array."""
+
+    def __init__(self) -> None:
+        super().__init__(sys.stdin.fileno())
+
+    def read(self) -> list[str] | None:
+        lines = self.read_lines()
+        if lines is None:
+            return None
+        changed = []
+        for line in lines:
+            # The array opens with "[", and every event after the first starts with ",".
+            try:
+                event = json.loads(line.strip().lstrip(b"[,") or b"null")
+            except ValueError:
+                continue
+            if isinstance(event, dict):
+                changed += click(event)
+        return changed
+
+    def close(self) -> None:
+        pass  # Standard input belongs to the bar.
+
+
+def sink_changed(event: bytes) -> bool:
+    # Ignore per-app and client events; only the default sink is displayed.
+    return b" on sink #" in event or b" on server #" in event
+
+
+def any_event(_event: bytes) -> bool:
+    return True
+
+
+def event_sources() -> dict[str, Callable[[], EventSource]]:
+    def subscribe(
+        args: list[str], segments: list[str], relevant: Callable[[bytes], bool]
+    ) -> Callable[[], EventSource]:
+        return lambda: Subscription(args, segments, relevant)
+
+    sources = {"audio": subscribe(["pactl", "subscribe"], ["volume"], sink_changed)}
+    command = wm_command()
+    if command is not None:
+        windows = [command, "-t", "subscribe", "-m", '["window", "workspace"]']
+        sources["windows"] = subscribe(windows, ["title"], any_event)
+    if os.environ.get("SWAYSOCK"):
+        keyboard = ["swaymsg", "-t", "subscribe", "-m", '["input"]']
+        sources["keyboard"] = subscribe(keyboard, ["layout"], any_event)
+    elif os.environ.get("DISPLAY"):
+        sources["keyboard"] = Xkb.watch
+    return sources
 
 
 def follow() -> None:
-    audio = None
+    starters = event_sources()
+    # Clicks are not restarted: standard input closes only when the bar goes away.
+    running: dict[str, EventSource] = {"clicks": Clicks()}
+    write(json.dumps({"version": 1, "click_events": True}) + "\n[\n")
     try:
         while True:
-            if audio is None:
-                # Optional: without a Pulse server, keep the regular polling fallback.
-                try:
-                    audio = subprocess.Popen(
-                        ["pactl", "subscribe"],
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.DEVNULL,
-                        env=COMMAND_ENV,
-                    )
-                except OSError:
-                    pass
-                pending = b""
+            for name, start in starters.items():
+                if name not in running:
+                    # Optional: without a source, its segments wait for the regular poll.
+                    try:
+                        running[name] = start()
+                    except OSError:
+                        pass
 
-            details = desktop_details()
-            show(details)
+            state = read_state()
+            show(state)
             deadline = time.monotonic() + POLL_INTERVAL
-            while audio is not None:
-                stream = audio.stdout
-                assert stream is not None  # The subscriber always starts with stdout=PIPE.
-                timeout = deadline - time.monotonic()
-                if timeout <= 0 or not select([stream], [], [], timeout)[0]:
-                    break
-                chunk = os.read(stream.fileno(), 4096)
-                if not chunk:
-                    stream.close()
-                    audio.wait()
-                    audio = None
-                    break
-                events, _, pending = (pending + chunk).rpartition(b"\n")
-                # Ignore per-app and client events; only the default sink is displayed.
-                if b" on sink #" in events or b" on server #" in events:
-                    show(details)
-            if audio is None:
-                time.sleep(max(0, deadline - time.monotonic()))
+            while (timeout := deadline - time.monotonic()) > 0:
+                ready = select(list(running.values()), [], [], timeout)[0]
+                stale: set[str] = set()
+                for name, source in list(running.items()):
+                    if source not in ready:
+                        continue
+                    changed = source.read()
+                    if changed is None:
+                        source.close()
+                        del running[name]
+                    else:
+                        stale.update(changed)
+                if stale:
+                    state.update({name: READERS[name]() for name in stale})
+                    show(state)
     finally:
-        if audio is not None:
-            audio.kill()
-            if audio.stdout is not None:
-                audio.stdout.close()
-            audio.wait()
+        for source in running.values():
+            source.close()
 
 
 def stop(_signal: int, _frame: FrameType | None) -> None:
@@ -161,7 +584,7 @@ if __name__ == "__main__":
     try:
         args = sys.argv[1:]
         if args == ["--once"]:
-            show()
+            write(status_line() + "\n")
         elif args in ([], ["--follow"]):
             follow()
         else:

@@ -76,7 +76,10 @@ bindsym $mod+Shift+8 move container to workspace number 8
 bindsym $mod+Shift+9 move container to workspace number 9
 bindsym $mod+Shift+0 move container to workspace number 10
 
-# Hide the edge borders of a lone tiled window, but keep its title bar.
+# The bar shows the focused window's title instead of title bars; tabbed and stacked
+# containers keep their tabs. A lone tiled window also hides its border.
+default_border pixel
+default_floating_border pixel
 hide_edge_borders smart
 
 # Layout and scratchpad (b/v: split, s/w/e: layout, f: fullscreen, a: parent)
@@ -130,8 +133,9 @@ bindsym Print exec --no-startup-id scrot
 bar {
     position top
     status_command exec desktop-status --follow
-    # Inset the clock without shrinking the tray icons. Order: top right bottom left.
-    padding 0 6px 0 0
+    tray_output none
+    # Inset the clock from the screen edge. Order: top right bottom left.
+    padding 0 10px 0 0
 
     colors {
         statusline #ffffff
