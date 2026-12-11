@@ -117,6 +117,10 @@ On Linux, put machine-specific settings, such as monitor layout, in
 `~/.config/sway/local.conf` or `~/.config/i3/local.conf` (for example, to run `xrandr` on X11).
 Each window manager loads its own file last if it exists; both stay outside the repo.
 
+Put SSH hosts and per-machine options, such as `UseKeychain yes` on macOS, in
+`~/.ssh/config.local`. ssh keeps the first value it reads, so `~/.ssh/config` includes it before
+its shared settings, letting it override them.
+
 ## Linux desktop sessions
 
 Standalone window managers such as sway and i3 can run alongside Plasma for the same user, so
@@ -140,6 +144,17 @@ itself. From a TTY, start sway with `start-sway` and i3 with `startx`, which do 
 widget style and the color scheme saved in `~/.config/kdeglobals`, such as Breeze Dark. This
 needs `plasma-integration`; without it Qt falls back to its own light style. A login manager
 that starts sway directly skips `start-sway`, and the theme with it.
+
+All sessions share one ssh-agent, socket-activated by the user manager; enable it once:
+
+```sh
+systemctl --user enable --now ssh-agent.socket
+```
+
+`~/.profile` and `~/.config/environment.d/ssh-agent.conf` point `SSH_AUTH_SOCK` at it. With
+`AddKeysToAgent yes` set in `~/.ssh/config`, a key stays after its first passphrase prompt until
+the user manager stops at the last logout. Plasma's login also unlocks KWallet, where ksshaskpass
+can save passphrases across logins; a TTY login doesn't.
 
 These sessions open folders in pcmanfm-qt; install `gvfs` for its trash and removable drives.
 
