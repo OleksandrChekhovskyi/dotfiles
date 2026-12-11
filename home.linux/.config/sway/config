@@ -147,7 +147,12 @@ bindsym --locked XF86AudioStop exec playerctl stop
 bindsym --locked --no-repeat XF86MonBrightnessDown exec sway-brightness down
 bindsym --locked --no-repeat XF86MonBrightnessUp exec sway-brightness up
 
+# Print saves the screen to Pictures; Shift+Print or $mod+Shift+s copies a selected region.
+# Cancelling the selection leaves the clipboard untouched.
+set $copy_region region=$(slurp) && grim -g "$region" - | wl-copy -t image/png
 bindsym Print exec grim
+bindsym Shift+Print exec $copy_region
+bindsym --to-code $mod+Shift+s exec $copy_region
 
 # Bar
 bar {

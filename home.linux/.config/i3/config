@@ -138,7 +138,13 @@ bindsym XF86AudioStop exec --no-startup-id playerctl stop
 bindsym XF86MonBrightnessDown exec --no-startup-id brightnessctl --class=backlight set 5%-
 bindsym XF86MonBrightnessUp exec --no-startup-id brightnessctl --class=backlight set 5%+
 
-bindsym Print exec --no-startup-id scrot
+# Print saves the screen to Pictures, named as grim does on sway; Shift+Print or $mod+Shift+s
+# copies a selected region. Cancelling the selection leaves the clipboard untouched.
+set $copy_region region=$(slop -f %g) && maim -g "$region" | xclip -sel clip -t image/png
+bindsym Print exec --no-startup-id \
+    maim "$(xdg-user-dir PICTURES)/$(date +%Y%m%d_%Hh%Mm%Ss)_maim.png"
+bindsym Shift+Print exec --no-startup-id $copy_region
+bindcode $mod+Shift+39 exec --no-startup-id $copy_region
 
 # Bar
 bar {
