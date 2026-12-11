@@ -14,8 +14,9 @@ set $lock i3lock -c 000000
 exec --no-startup-id xset s 300 dpms 0 0 600
 exec --no-startup-id xss-lock --transfer-sleep-lock -- $lock --nofork
 
-# Warm the screen from sunset to sunrise; clicking the bar's moon pauses it.
-exec --no-startup-id night-light -m randr
+# Some X11 drivers can blank the display if gamma is changed too early in the session.
+exec --no-startup-id [ "${I3_NIGHT_LIGHT_DELAY:-0}" != off ] && \
+    sleep "${I3_NIGHT_LIGHT_DELAY:-0}" && exec night-light -m randr
 
 # Keyboard
 exec --no-startup-id setxkbmap -layout us,ru,ua -option grp:caps_toggle

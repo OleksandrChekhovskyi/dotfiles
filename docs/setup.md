@@ -133,6 +133,16 @@ For a more precise location, or a zone without a city such as `UTC`, set one in
 export NIGHT_LIGHT_LOCATION=49.84:24.03  # LAT:LON, here Lviv
 ```
 
+If changing gamma during i3 startup blanks the screen, delay night light on that machine.
+Set `I3_NIGHT_LIGHT_DELAY` in `~/.profile.local` and log in again:
+
+```sh
+export I3_NIGHT_LIGHT_DELAY=15  # seconds after i3 starts
+```
+
+The default is `0` (no delay). Use `off` to disable i3's night-light autostart entirely.
+Neither setting affects Sway.
+
 Put SSH hosts and per-machine options, such as `UseKeychain yes` on macOS, in
 `~/.ssh/config.local`. ssh keeps the first value it reads, so `~/.ssh/config` includes it before
 its shared settings, letting it override them.
