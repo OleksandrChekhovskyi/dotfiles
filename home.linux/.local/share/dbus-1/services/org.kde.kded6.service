@@ -1,0 +1,5 @@
+# Activate kded through its Plasma unit so that plasma-.service.d drop-ins apply.
+[D-BUS Service]
+Name=org.kde.kded6
+Exec=/usr/bin/kded6
+SystemdService=plasma-kded6.service

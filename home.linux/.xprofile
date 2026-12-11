@@ -2,3 +2,9 @@
 
 # Use XInput2 in Firefox for smooth and touchpad scrolling under X11.
 export MOZ_USE_XINPUT2=1
+
+# The X session hooks pass only DISPLAY and XAUTHORITY to systemd and D-Bus activation, but
+# portals and user units also key on the desktop name.
+if [ -n "${XDG_CURRENT_DESKTOP-}" ]; then
+    dbus-update-activation-environment --systemd XDG_CURRENT_DESKTOP
+fi

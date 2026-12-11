@@ -6,6 +6,9 @@ if [ -r "$HOME/.Xresources" ]; then
     xrdb -merge "$HOME/.Xresources"
 fi
 
+# Login managers set the desktop name from i3.desktop; startx doesn't.
+export XDG_CURRENT_DESKTOP=i3
+
 # Load the X session environment shared with login managers.
 if [ -r "$HOME/.xprofile" ]; then
     . "$HOME/.xprofile"

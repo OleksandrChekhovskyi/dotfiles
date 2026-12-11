@@ -117,6 +117,27 @@ On Linux, put machine-specific settings, such as monitor layout, in
 `~/.config/sway/local.conf` or `~/.config/i3/local.conf` (for example, to run `xrandr` on X11).
 Each window manager loads its own file last if it exists; both stay outside the repo.
 
+## Linux desktop sessions
+
+Standalone window managers such as sway and i3 can run alongside Plasma for the same user, so
+all sessions share one systemd user manager and D-Bus session bus. Session-specific settings key
+on the colon-separated `XDG_CURRENT_DESKTOP` list:
+
+- `plasma-.service.d/` and `kde-.service.d/` drop-ins run Plasma's user services only when the
+  list includes `KDE`. `~/.local/share/dbus-1/services/org.kde.kded6.service` routes kded through
+  `plasma-kded6.service` so the same rule applies to it.
+- The accessibility bus starts everywhere except the window managers listed in its
+  `skip-in-standalone-wms.conf` drop-in.
+- `sway-` and `i3-` prefixed portal and default-application files apply only in those sessions.
+
+A failed `ExecCondition` skips the unit, and the D-Bus activation that requested it fails
+immediately.
+
+Login managers set `XDG_CURRENT_DESKTOP` from the session file; neither window manager sets it
+itself. From a TTY, start sway with `start-sway` and i3 with `startx`, which do the same.
+
+These sessions open folders in pcmanfm-qt; install `gvfs` for its trash and removable drives.
+
 ## Agent skills
 
 `home/.agents/skills/` holds skills for agents that read `~/.agents/skills`, such as hax. Claude
