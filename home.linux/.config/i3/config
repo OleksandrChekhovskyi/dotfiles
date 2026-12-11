@@ -82,6 +82,12 @@ default_border pixel
 default_floating_border pixel
 hide_edge_borders smart
 
+# Media viewers size themselves to their content, so tiling them only letterboxes it.
+# Picture-in-Picture stays visible across workspaces.
+for_window [class="^mpv$"] floating enable
+for_window [class="^imv$"] floating enable
+for_window [class="^firefox$" title="^Picture-in-Picture$"] floating enable, sticky enable
+
 # Layout and scratchpad (b/v: split, s/w/e: layout, f: fullscreen, a: parent)
 bindcode $mod+56 split h
 bindcode $mod+55 split v
