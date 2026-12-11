@@ -156,7 +156,8 @@ systemctl --user enable --now ssh-agent.socket
 the user manager stops at the last logout. Plasma's login also unlocks KWallet, where ksshaskpass
 can save passphrases across logins; a TTY login doesn't.
 
-These sessions open folders in pcmanfm-qt; install `gvfs` for its trash and removable drives.
+These sessions open folders in Dolphin, or in pcmanfm-qt where Dolphin isn't installed;
+pcmanfm-qt needs `gvfs` for its trash and removable drives.
 
 ## Fonts
 
