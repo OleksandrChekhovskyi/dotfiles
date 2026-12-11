@@ -40,7 +40,10 @@ bindsym --to-code $mod+Shift+q exec swaynag -t warning \
     -m 'Exit sway and end this Wayland session?' -B 'Yes, exit sway' 'swaymsg exit'
 
 # Focus and movement
+# Keyboard focus and the pointer move independently: neither follows the other
+# across windows or outputs.
 focus_follows_mouse no
+mouse_warping none
 bindsym --to-code $mod+$left focus left
 bindsym --to-code $mod+$down focus down
 bindsym --to-code $mod+$up focus up
