@@ -10,3 +10,7 @@ export QT_QPA_PLATFORMTHEME=kde
 # portals and user units also key on the desktop name, and activated Qt apps need the theme.
 dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME \
     ${XDG_CURRENT_DESKTOP:+XDG_CURRENT_DESKTOP}
+
+# An earlier Sway session in the same login leaves its sockets there, so apps started through
+# systemd would pick the Wayland display that no longer exists.
+systemctl --user unset-environment WAYLAND_DISPLAY SWAYSOCK
