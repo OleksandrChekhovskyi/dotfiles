@@ -4,6 +4,16 @@ set $term alacritty-window
 set $browser firefox
 font pango:monospace 9
 
+# Displays and idle
+# The root window stays black without the machine-local wallpaper.
+exec_always --no-startup-id feh --no-fehbg --bg-fill ~/.local/share/wallpaper
+
+# Lock after 5 minutes idle and before sleep, and turn screens off after 10, as on Sway.
+# i3lock reads only PNG images, so it locks to black instead of showing the wallpaper.
+set $lock i3lock -c 000000
+exec --no-startup-id xset s 300 dpms 0 0 600
+exec --no-startup-id xss-lock --transfer-sleep-lock -- $lock --nofork
+
 # Keyboard
 exec --no-startup-id setxkbmap -layout us,ru,ua -option grp:caps_toggle
 
@@ -21,7 +31,8 @@ set $down 44
 set $up 45
 set $right 46
 
-# Session shortcuts (space: launcher, b: browser, e: files, q: close, Shift+r/q: reload/exit)
+# Session shortcuts (space: launcher, b: browser, e: files, q: close, Esc: lock,
+# Shift+r/q: reload/exit)
 bindsym $mod+Return exec --no-startup-id $term
 bindcode $mod+24 kill
 # Use the X server's screen DPI instead of rofi's 96 DPI default.
@@ -29,6 +40,7 @@ bindsym $mod+space exec --no-startup-id rofi -show drun -show-icons -terminal $t
 bindcode $mod+56 exec --no-startup-id $browser
 # Open the home folder in the default file manager.
 bindcode $mod+26 exec --no-startup-id xdg-open ~
+bindsym $mod+Escape exec --no-startup-id $lock
 floating_modifier $mod
 bindcode $mod+Shift+27 reload
 # i3 ends a command at any comma or semicolon, even inside shell quotes, so this one has none.

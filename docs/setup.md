@@ -117,6 +117,12 @@ On Linux, put machine-specific settings, such as monitor layout, in
 `~/.config/sway/local.conf` or `~/.config/i3/local.conf` (for example, to run `xrandr` on X11).
 Each window manager loads its own file last if it exists; both stay outside the repo.
 
+Both use `~/.local/share/wallpaper` as the wallpaper, or black without it. Make it a symlink to
+any image (`ln -s ~/Pictures/beach.jpg ~/.local/share/wallpaper`) and reload. swaylock shows it
+too; i3lock locks to black, as it reads only PNG. To give one sway output its own image, add
+`output eDP-1 bg ~/Pictures/other.jpg fill` to sway's `local.conf`. i3 relies on `feh`,
+`i3lock`, and `xss-lock` for the wallpaper and locking.
+
 Put SSH hosts and per-machine options, such as `UseKeychain yes` on macOS, in
 `~/.ssh/config.local`. ssh keeps the first value it reads, so `~/.ssh/config` includes it before
 its shared settings, letting it override them.

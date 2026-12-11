@@ -9,12 +9,14 @@ set $browser firefox
 font pango:monospace 9
 
 # Displays and idle
-output * bg /usr/share/backgrounds/sway/Sway_Wallpaper_Blue_1920x1080.png fill
+# Outputs without the machine-local wallpaper fall back to black.
+output * bg ~/.local/share/wallpaper fill #000000
 
+set $lock swaylock -f -i ~/.local/share/wallpaper -c 000000
 exec swayidle -w \
-    timeout 300 'swaylock -f -c 000000' \
+    timeout 300 '$lock' \
     timeout 600 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' \
-    before-sleep 'swaylock -f -c 000000'
+    before-sleep '$lock'
 
 # Keyboard
 input type:keyboard {
@@ -38,7 +40,7 @@ bindsym $mod+space exec $menu
 bindsym --to-code $mod+b exec $browser
 # Open the home folder in the default file manager.
 bindsym --to-code $mod+e exec xdg-open ~
-bindsym --no-repeat $mod+Escape exec swaylock -f -c 000000
+bindsym --no-repeat $mod+Escape exec $lock
 floating_modifier $mod normal
 bindsym --to-code $mod+Shift+r reload
 bindsym --to-code $mod+Shift+q exec swaynag -t warning \
