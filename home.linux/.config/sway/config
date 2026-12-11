@@ -40,7 +40,7 @@ input type:touchpad {
 bindsym $mod+Return exec $term
 bindsym --to-code $mod+q kill
 bindsym $mod+space exec $menu
-bindsym --to-code $mod+b exec $browser
+bindsym --to-code $mod+w exec $browser
 # Open the home folder in the default file manager.
 bindsym --to-code $mod+e exec xdg-open ~
 bindsym --no-repeat $mod+Escape exec $lock
@@ -170,6 +170,7 @@ bindsym Shift+Print exec $copy_region
 bindsym --to-code $mod+Shift+s exec $copy_region
 
 # Bar
+bindsym --no-repeat --to-code $mod+b bar mode toggle
 bar {
     position top
     status_command exec desktop-status --follow

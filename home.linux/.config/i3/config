@@ -35,13 +35,13 @@ set $down 44
 set $up 45
 set $right 46
 
-# Session shortcuts (space: launcher, b: browser, e: files, q: close, Esc: lock,
+# Session shortcuts (space: launcher, w: browser, e: files, q: close, Esc: lock,
 # Shift+r/q: reload/exit)
 bindsym $mod+Return exec --no-startup-id $term
 bindcode $mod+24 kill
 # Use the X server's screen DPI instead of rofi's 96 DPI default.
 bindsym $mod+space exec --no-startup-id rofi -show drun -show-icons -terminal $term -dpi 0
-bindcode $mod+56 exec --no-startup-id $browser
+bindcode $mod+25 exec --no-startup-id $browser
 # Open the home folder in the default file manager.
 bindcode $mod+26 exec --no-startup-id xdg-open ~
 bindsym $mod+Escape exec --no-startup-id $lock
@@ -172,6 +172,7 @@ bindsym Shift+Print exec --no-startup-id $copy_region
 bindcode $mod+Shift+39 exec --no-startup-id $copy_region
 
 # Bar
+bindcode $mod+56 bar mode toggle
 bar {
     position top
     status_command exec desktop-status --follow
