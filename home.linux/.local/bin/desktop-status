@@ -26,6 +26,7 @@ from types import FrameType
 from typing import Any, Protocol
 
 POWER_SUPPLY = Path("/sys/class/power_supply")
+PROC = Path("/proc")
 XKB_RULES = Path("/usr/share/X11/xkb/rules/evdev.lst")
 COMMAND_ENV = {**os.environ, "LC_ALL": "C"}
 POLL_INTERVAL = 3
@@ -42,6 +43,8 @@ ETHERNET = "\U000f0200"
 OFFLINE = "\U000f05aa"
 BLUETOOTH = "\U000f00af"
 KEYBOARD = "\U000f030c"
+NIGHT = "\U000f0594"
+TWILIGHT = "\U000f059a"
 
 # Gaps between blocks, in pixels, and the plain-text equivalent for --once. Pixel gaps also keep
 # spaces out of the icon font, which has no space glyph: swaybar draws those spaces as dots.
@@ -63,6 +66,13 @@ VOLUME_CLICKS = {
     5: ("set-volume", SINK, "5%-"),
 }
 LAYOUT_STEPS = {1: 1, 3: -1, 4: -1, 5: 1}
+
+# Kept in XDG_RUNTIME_DIR by the gammastep hook, with the display appended so that concurrent
+# sessions each see their own gammastep; a period of "none" means paused.
+NIGHT_LIGHT_STATE = "gammastep-period-"
+NIGHT_LIGHT_ICONS = {"night": NIGHT, "transition": TWILIGHT, "none": NIGHT}
+# A click waits up to this long for the hook to record the toggled period.
+NIGHT_LIGHT_TOGGLE_SECONDS = 0.5
 
 # Xlib constants from X11/XKB.h.
 XKB_USE_CORE_KBD = 0x0100
@@ -356,6 +366,44 @@ def bluetooth() -> list[Block]:
     return [{"name": "bluetooth", "icon": BLUETOOTH, "full_text": str(count)}] if count else []
 
 
+def gammastep() -> tuple[str, int] | None:
+    """The period and PID that gammastep's hook last recorded, while that gammastep runs."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    display = os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")
+    if not runtime or not display:
+        return None
+    state = read_sysfs(Path(runtime, NIGHT_LIGHT_STATE + display))
+    match = re.fullmatch(r"(\w+) (\d+)", state)
+    if not match or read_sysfs(PROC / match[2] / "comm") != "gammastep":
+        return None
+    return match[1], int(match[2])
+
+
+def night_light() -> list[Block]:
+    state = gammastep()
+    # Hidden in daytime, when the screen is not tinted.
+    if state is None or state[0] not in NIGHT_LIGHT_ICONS:
+        return []
+    period = state[0]
+    block = {"name": "night_light", "icon": NIGHT_LIGHT_ICONS[period], "full_text": ""}
+    if period == "none":
+        block["color"] = INACTIVE
+    return [block]
+
+
+def toggle_night_light() -> None:
+    state = gammastep()
+    if state is None:
+        return
+    try:
+        os.kill(state[1], signal.SIGUSR1)
+    except OSError:
+        return
+    deadline = time.monotonic() + NIGHT_LIGHT_TOGGLE_SECONDS
+    while gammastep() == state and time.monotonic() < deadline:
+        time.sleep(0.02)
+
+
 # Segments in display order; the clock is formatted on every redraw.
 READERS: dict[str, Callable[[], list[Block]]] = {
     "title": window_title,
@@ -364,6 +412,7 @@ READERS: dict[str, Callable[[], list[Block]]] = {
     "volume": volume,
     "bluetooth": bluetooth,
     "network": network,
+    "night_light": night_light,
 }
 State = dict[str, list[Block]]
 
@@ -426,6 +475,9 @@ def click(event: dict[str, Any]) -> list[str]:
     if name == "layout" and button in LAYOUT_STEPS:
         switch_layout(LAYOUT_STEPS[button])
         return ["layout"]
+    if name == "night_light" and button == 1:
+        toggle_night_light()
+        return ["night_light"]
     return []
 
 

@@ -14,6 +14,9 @@ set $lock i3lock -c 000000
 exec --no-startup-id xset s 300 dpms 0 0 600
 exec --no-startup-id xss-lock --transfer-sleep-lock -- $lock --nofork
 
+# Warm the screen from sunset to sunrise; clicking the bar's moon pauses it.
+exec --no-startup-id night-light -m randr
+
 # Keyboard
 exec --no-startup-id setxkbmap -layout us,ru,ua -option grp:caps_toggle
 

@@ -35,6 +35,9 @@ class DesktopStatusTest(unittest.TestCase):
         for name in ("SWAYSOCK", "I3SOCK", "DISPLAY"):
             self.environ.pop(name, None)
         self.supply = Path(self.contexts.enter_context(tempfile.TemporaryDirectory()))
+        self.runtime = Path(self.contexts.enter_context(tempfile.TemporaryDirectory()))
+        self.environ.update(XDG_RUNTIME_DIR=str(self.runtime), WAYLAND_DISPLAY="wayland-1")
+        self.proc = Path(self.contexts.enter_context(tempfile.TemporaryDirectory()))
         self.rules = self.supply / "evdev.lst"
         self.rules.write_text(
             "! layout\n  us   English (US)\n  ru   Russian\n"
@@ -46,6 +49,7 @@ class DesktopStatusTest(unittest.TestCase):
                 GLOBALS,
                 {
                     "POWER_SUPPLY": self.supply,
+                    "PROC": self.proc,
                     "XKB_RULES": self.rules,
                     "datetime": SimpleNamespace(now=lambda: self.now),
                 },
@@ -70,6 +74,14 @@ class DesktopStatusTest(unittest.TestCase):
         device.mkdir()
         for key, value in {"type": "Battery", **attrs}.items():
             (device / key).write_text(value + "\n")
+
+    def gammastep(
+        self, period: str, pid: int = 42, command: str = "gammastep", display: str = "wayland-1"
+    ) -> None:
+        process = self.proc / str(pid)
+        process.mkdir(exist_ok=True)
+        (process / "comm").write_text(command + "\n")
+        (self.runtime / f"gammastep-period-{display}").write_text(f"{period} {pid}\n")
 
     def sway_keyboard(self, active: str, *layouts: str) -> None:
         devices = [
@@ -192,6 +204,57 @@ class DesktopStatusTest(unittest.TestCase):
         # Text without an icon, such as a window title, stays plain and needs no escaping.
         self.assertEqual(clock, {**clock, "full_text": "2026-01-02 18:05"})
         self.assertNotIn("markup", clock)
+
+    def test_night_light_at_night_at_twilight_and_paused(self) -> None:
+        self.gammastep("night")
+        self.assertEqual(STATUS_LINE(), "\U000f0594   2026-01-02 9:05")
+        self.gammastep("transition")
+        self.assertEqual(STATUS_LINE(), "\U000f059a   2026-01-02 9:05")
+        self.gammastep("none")
+        self.assertEqual(
+            GLOBALS["night_light"](),
+            [
+                {
+                    "name": "night_light",
+                    "icon": "\U000f0594",
+                    "full_text": "",
+                    "color": GLOBALS["INACTIVE"],
+                }
+            ],
+        )
+
+    def test_night_light_hidden_in_daytime_and_once_gammastep_exits(self) -> None:
+        self.gammastep("daytime")
+        self.assertEqual(STATUS_LINE(), "2026-01-02 9:05")
+        # The hook that runs as gammastep exits can record a PID another process holds.
+        self.gammastep("none", pid=1, command="systemd")
+        self.assertEqual(STATUS_LINE(), "2026-01-02 9:05")
+        (self.runtime / "gammastep-period-wayland-1").write_text("night 4")
+        self.assertEqual(STATUS_LINE(), "2026-01-02 9:05")
+
+    def test_night_light_follows_the_gammastep_of_its_own_display(self) -> None:
+        self.gammastep("night", pid=42, display="wayland-1")
+        self.gammastep("none", pid=43, display=":1")
+        self.assertEqual(GLOBALS["gammastep"](), ("night", 42))
+        del self.environ["WAYLAND_DISPLAY"]
+        self.environ["DISPLAY"] = ":1"
+        self.assertEqual(GLOBALS["gammastep"](), ("none", 43))
+
+    def test_night_light_click_signals_the_recorded_gammastep(self) -> None:
+        self.gammastep("night")
+        kill = self.contexts.enter_context(
+            patch("os.kill", side_effect=lambda *_args: self.gammastep("none"))
+        )
+        sleep = self.contexts.enter_context(patch("time.sleep"))
+        self.assertEqual(GLOBALS["click"]({"name": "night_light", "button": 1}), ["night_light"])
+        kill.assert_called_once_with(42, GLOBALS["signal"].SIGUSR1)
+        sleep.assert_not_called()
+        self.assertEqual(GLOBALS["night_light"]()[0]["color"], GLOBALS["INACTIVE"])
+
+        kill.reset_mock()
+        (self.runtime / "gammastep-period-wayland-1").unlink()
+        GLOBALS["click"]({"name": "night_light", "button": 1})
+        kill.assert_not_called()
 
     def test_focused_window_title(self) -> None:
         self.environ["I3SOCK"] = "/run/i3.sock"

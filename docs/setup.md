@@ -123,6 +123,15 @@ too; i3lock locks to black, as it reads only PNG. To give one sway output its ow
 `output eDP-1 bg ~/Pictures/other.jpg fill` to sway's `local.conf`. i3 relies on `feh`,
 `i3lock`, and `xss-lock` for the wallpaper and locking.
 
+Both warm the screen at night with `gammastep`, through `night-light`, which takes sunrise and
+sunset from the location of the time zone's principal city, such as Kyiv for `Europe/Kyiv`.
+For a more precise location, or a zone without a city such as `UTC`, set one in
+`~/.profile.local` and log in again:
+
+```sh
+export NIGHT_LIGHT_LOCATION=49.84:24.03  # LAT:LON, here Lviv
+```
+
 Put SSH hosts and per-machine options, such as `UseKeychain yes` on macOS, in
 `~/.ssh/config.local`. ssh keeps the first value it reads, so `~/.ssh/config` includes it before
 its shared settings, letting it override them.

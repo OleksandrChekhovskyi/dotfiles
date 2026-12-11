@@ -18,6 +18,9 @@ exec swayidle -w \
     timeout 600 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' \
     before-sleep '$lock'
 
+# Warm the screen from sunset to sunrise; clicking the bar's moon pauses it.
+exec night-light -m wayland
+
 # Keyboard
 input type:keyboard {
     xkb_layout us,ru,ua

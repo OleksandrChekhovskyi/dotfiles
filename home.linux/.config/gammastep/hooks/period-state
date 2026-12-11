@@ -1,0 +1,10 @@
+#!/bin/sh
+# Record gammastep's period (daytime, night, transition, or none while paused) and its PID for
+# the desktop-status of the same display. The hook that runs as gammastep exits may outlive it
+# and record another PID.
+case $1 in
+period-changed)
+    state=$XDG_RUNTIME_DIR/gammastep-period-${WAYLAND_DISPLAY:-$DISPLAY}
+    printf '%s %s\n' "$3" "$PPID" > "$state.$$" && mv "$state.$$" "$state"
+    ;;
+esac
