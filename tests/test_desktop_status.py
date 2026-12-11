@@ -173,7 +173,7 @@ class DesktopStatusTest(unittest.TestCase):
         # Wider gaps set the title, the status blocks, and the clock apart.
         self.assertEqual(
             [(block["separator"], block["separator_block_width"]) for block in blocks.values()],
-            [(False, 40), (False, 20), (False, 20), (False, 40), (False, 0)],
+            [(False, 28), (False, 14), (False, 14), (False, 28), (False, 0)],
         )
 
     def test_icons_are_raised_and_keep_the_text_height(self) -> None:

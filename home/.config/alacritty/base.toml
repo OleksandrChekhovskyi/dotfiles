@@ -1,17 +1,10 @@
+# "monospace" is the fontconfig alias in ../fontconfig/conf.d/50-monospace.conf; bold and
+# italic follow the normal family.
 [font]
 size = 10
 
 [font.normal]
-family = "Source Code Pro"
-style = "Regular"
-
-[font.bold]
-family = "Source Code Pro"
-style = "Bold"
-
-[font.italic]
-family = "Source Code Pro"
-style = "Italic"
+family = "monospace"
 
 [cursor]
 style = { shape = "Beam", blinking = "On" }

@@ -45,8 +45,8 @@ KEYBOARD = "\U000f030c"
 
 # Gaps between blocks, in pixels, and the plain-text equivalent for --once. Pixel gaps also keep
 # spaces out of the icon font, which has no space glyph: swaybar draws those spaces as dots.
-BLOCK_GAP = 20
-SECTION_GAP = 40
+BLOCK_GAP = 14
+SECTION_GAP = 28
 TEXT_GAP = "   "
 TITLE_COLOR = "#aaaaaa"
 INACTIVE = "#888888"

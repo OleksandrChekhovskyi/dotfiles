@@ -143,6 +143,32 @@ that starts sway directly skips `start-sway`, and the theme with it.
 
 These sessions open folders in pcmanfm-qt; install `gvfs` for its trash and removable drives.
 
+## Fonts
+
+Alacritty, foot, the sway and i3 bars, and rofi ask fontconfig for `monospace`, which
+`~/.config/fontconfig/conf.d/50-monospace.conf` points at Source Code Pro. To use another family
+on one machine, prefer it in `~/.config/fontconfig/local.conf` and restart the programs:
+
+```xml
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <alias>
+    <family>monospace</family>
+    <prefer><family>JetBrains Mono</family></prefer>
+  </alias>
+</fontconfig>
+```
+
+`fc-match monospace` shows the result. Sizes stay with each program; override them in
+`~/.config/alacritty/local.toml`, in sway's `local.conf` with `font pango:monospace 9`, or in
+`~/.config/rofi/local.rasi` with `configuration { font: "monospace 11"; }`. Without that file,
+rofi warns that the optional import is missing.
+
+On macOS, Alacritty names its font in `macos.toml`, since CoreText ignores fontconfig. Plasma
+keeps its own fixed-width font in `~/.config/kdeglobals` for Qt apps and passes it to GTK; pick
+the same family in System Settings to match.
+
 ## Agent skills
 
 `home/.agents/skills/` holds skills for agents that read `~/.agents/skills`, such as hax. Claude

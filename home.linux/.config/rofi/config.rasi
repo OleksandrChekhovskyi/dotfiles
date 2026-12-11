@@ -1,5 +1,5 @@
 configuration {
-    font: "mono 10";
+    font: "monospace 10";
 }
 
 @theme "Arc-Dark"
@@ -36,3 +36,6 @@ element-icon {
 scrollbar {
     handle-width: 0.25em;
 }
+
+// Optional machine-local overrides, e.g. configuration { font: "monospace 12"; }
+?import "~/.config/rofi/local.rasi"
