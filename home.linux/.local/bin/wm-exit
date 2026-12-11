@@ -74,16 +74,8 @@ def wait_for_close(session: Session, ids: list[int], stop: Callable[[], bool]) -
     return ids
 
 
-def main() -> None:
-    # Sway's sockets leak into an i3 started from it, so the binding names its window manager.
-    if len(sys.argv) != 2 or sys.argv[1] not in SESSIONS:
-        sys.exit("Usage: wm-exit sway|i3")
-    session = SESSIONS[sys.argv[1]]
-    # Nothing shows while windows close, so the exit may be confirmed again. A second attempt
-    # would wait on its own bar and could end a session whose first bar was dismissed.
-    held = lock(session)
-    if held is None:
-        return
+def close_and_exit(session: Session) -> None:
+    """Close every window, then exit the session unless the user keeps it."""
     ids = open_windows(session)
     if ids:
         # A window may close before its kill arrives, which fails that command alone.
@@ -110,6 +102,20 @@ def main() -> None:
         if ids or nag.poll() is not None:
             return
     os.execlp(session.msg, session.msg, "exit")
+
+
+def main() -> None:
+    # Sway's sockets leak into an i3 started from it, so the binding names its window manager.
+    if len(sys.argv) != 2 or sys.argv[1] not in SESSIONS:
+        sys.exit("Usage: wm-exit sway|i3")
+    session = SESSIONS[sys.argv[1]]
+    # Nothing shows while windows close, so the exit may be confirmed again. A second attempt
+    # would wait on its own bar and could end a session whose first bar was dismissed.
+    held = lock(session)
+    if held is None:
+        return
+    with held:
+        close_and_exit(session)
 
 
 if __name__ == "__main__":
