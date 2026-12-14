@@ -960,6 +960,21 @@ local function blame_open_in_diffview()
   end
 end
 
+-- Show the commit that last changed the blamed line in Diffview's commit message popup, as m
+-- does in its file history.
+local function blame_show_commit_log()
+  local info, bufnr = gitsigns.get_blame()
+  local status = info and vim.b[bufnr].gitsigns_status_dict
+  if not (status and status.root) then
+    return
+  end
+  if tonumber(info.sha, 16) == 0 then
+    vim.notify("Changes not committed yet.")
+  else
+    require("diffview.api").open_commit_log(info.sha, { cwd = status.root })
+  end
+end
+
 -- The file and new-side line of a gitsigns commit patch at the cursor, or nothing above the
 -- first file.
 local function commit_patch_position()
@@ -1023,13 +1038,15 @@ vim.api.nvim_create_autocmd("FileType", {
     map("q", "<cmd>close<cr>", "Close blame")
     map("<leader>gb", "<cmd>close<cr>", "Close blame")
     map("K", show_commit, "Show commit details")
-    map("<leader>gm", show_commit, "Show commit details")
+    -- The same keys as in Diffview; the popup adds the changed files to the message.
+    map("m", blame_show_commit_log, "Show commit message")
+    map("<leader>gm", blame_show_commit_log, "Show commit message")
     map("d", blame_open_in_diffview, "Open commit in Diffview")
   end,
 })
 
 -- Lead each commit block in the blame panel with its date and summary. The author shows only
--- when it is someone else; the hash, full message, and diff are on K and d.
+-- when it is someone else; the hash, full message, and diff are on K, m, and d.
 local function blame_header(username, info)
   local date = { os.date("%Y-%m-%d", info.author_time), "Comment" }
   if tonumber(info.sha, 16) == 0 then

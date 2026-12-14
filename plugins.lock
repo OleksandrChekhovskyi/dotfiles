@@ -26,7 +26,7 @@
       "url": "https://github.com/gbprod/cutlass.nvim"
     },
     "diffview.nvim": {
-      "commit": "cea1c6f9f906f119158ed2d32ff224c8cd67bf29",
+      "commit": "5b2fb3c23f2af05fce34b2fbe42f731293534048",
       "ref": "refs/heads/nvim-ide",
       "url": "https://github.com/OleksandrChekhovskyi/diffview-plus.nvim"
     },
@@ -36,7 +36,7 @@
       "url": "https://github.com/ibhagwan/fzf-lua"
     },
     "gitsigns.nvim": {
-      "commit": "622cc22df97b4d4d628465be502ca5459196d01d",
+      "commit": "d4de9c0ba6dfdf631dd4d5a031b88b426417728b",
       "ref": "refs/heads/nvim-ide",
       "url": "https://github.com/OleksandrChekhovskyi/gitsigns.nvim"
     },
