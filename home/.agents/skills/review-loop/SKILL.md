@@ -32,7 +32,7 @@ Run the reviewer from the repository root as a new process each round, so it rev
 context:
 
 ```sh
-hax --preset sol -p "Do a code review of commit <sha>."
+hax --preset sol -p "Do a code review of commit <sha>." 2>&1
 ```
 
 - Name the target, as in `Do a code review of commit <sha>.`, `of commits <base>..<head>`, or `of
@@ -40,16 +40,28 @@ hax --preset sol -p "Do a code review of commit <sha>."
   commits by SHA, since amending moves "last commit". Add nothing else: hax reads the project's
   `AGENTS.md` and the reviewer reads the change itself, so restating conventions, test commands,
   or what the change does only repeats them or steers the review.
-- `-p` prints only the final answer on stdout. A review can take many minutes, longer than some
-  harnesses let a foreground command run: launch it the way your harness handles slow commands,
-  in the background where a foreground call would be killed.
+- Merge stderr into stdout, as `2>&1` does, so one read holds the answer, any error, and the
+  reviewer's session id; where the harness already merges them, `2>&1` changes nothing. The
+  merged output is the banner, then the answer, printed all at once when the review ends, then a
+  closing line with `--resume=<id>`; an error appears in place of the answer. A nonzero exit
+  status or a missing answer means the review did not run, not that it found nothing: fix the
+  cause or retry, and never count that round as clean.
+- A review can take many minutes, longer than some harnesses let a foreground command run: launch
+  it the way your harness handles slow commands, in the background where a foreground call would
+  be killed. Until it ends, its output shows only the banner.
 - Do not edit files while a review runs. Reviewers build and run tests in the working tree, so
   check `git status` afterwards and remove only what the reviewer left behind.
 
 ## Weighing each finding
 
 Check every claim before acting on it: read the code, reproduce the failure, or count the cases in
-real data (logs, transcripts, sessions). A reviewer's "verified" is a lead, not proof.
+real data (logs, transcripts, sessions). A reviewer's "verified" is a lead, not proof. When you
+cannot tell how the reviewer reached a finding, ask it in its own session, and still start each
+round fresh:
+
+```sh
+hax --resume=<id> -p "How did you reproduce the second finding?" 2>&1
+```
 
 - **Fix now:** a defect the change introduces or makes worse; an error message or result that
   misleads; missing tests for new behavior. When a finding is partly right, fix only that part,
