@@ -32,14 +32,17 @@ Run the reviewer from the repository root as a new process each round, so it rev
 context:
 
 ```sh
-hax --preset sol -p "Do a code review of commit <sha>." 2>&1
+hax --preset sol -p "Do a code review of commit $(git rev-parse --short HEAD)." 2>&1
 ```
 
 - Name the target, as in `Do a code review of commit <sha>.`, `of commits <base>..<head>`, or `of
   the uncommitted changes`, then add the user's focus and the findings already settled. Name
-  commits by SHA, since amending moves "last commit". Add nothing else: hax reads the project's
-  `AGENTS.md` and the reviewer reads the change itself, so restating conventions, test commands,
-  or what the change does only repeats them or steers the review.
+  commits by SHA, so the request says exactly what was reviewed, and have git produce each one in
+  the command itself, as `$(git rev-parse --short HEAD)` or `$(git merge-base main HEAD)`: fixes
+  rewrite commits, and a SHA typed from memory can name one that no longer exists, or never did.
+  Add nothing else: hax reads the project's `AGENTS.md` and the reviewer reads the change itself,
+  so restating conventions, test commands, or what the change does only repeats them or steers
+  the review.
 - Merge stderr into stdout, as `2>&1` does, so one read holds the answer, any error, and the
   reviewer's session id; where the harness already merges them, `2>&1` changes nothing. The
   merged output is the banner, then the answer, printed all at once when the review ends, then a
