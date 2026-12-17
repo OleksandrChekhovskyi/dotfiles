@@ -1368,6 +1368,7 @@ map("n", "<leader><space>", "<cmd>FzfLua files<cr>", { desc = "Find files" })
 map("n", "<leader>ff", "<cmd>FzfLua files<cr>", { desc = "Find files" })
 map("n", "<leader>/", "<cmd>FzfLua live_grep<cr>", { desc = "Live grep" })
 map("n", "<leader>sg", "<cmd>FzfLua live_grep<cr>", { desc = "Live grep" })
+map("n", "<leader>sr", "<cmd>FzfLua resume<cr>", { desc = "Resume search" })
 map("n", "<leader>fb", "<cmd>FzfLua buffers<cr>", { desc = "Buffers" })
 map("n", "<leader>fr", "<cmd>FzfLua oldfiles<cr>", { desc = "Recent files" })
 map("n", "<leader>sh", "<cmd>FzfLua helptags<cr>", { desc = "Help pages" })
@@ -1473,12 +1474,13 @@ vim.api.nvim_create_autocmd({ "FileType", "BufWinEnter" }, {
   end,
 })
 
--- Drop scroll padding in side panels, where it makes mouse clicks near the top
+-- Drop scroll padding in list windows, where it makes mouse clicks near the top
 -- or bottom scroll the list instead of selecting the entry.
 vim.api.nvim_create_autocmd({ "FileType", "BufWinEnter" }, {
   group = vim.api.nvim_create_augroup("nvim-panel-scrolloff", { clear = true }),
   callback = function()
     local panel_filetypes = {
+      qf = true,
       ["neo-tree"] = true,
       ["DiffviewFiles"] = true,
       ["DiffviewFileHistory"] = true,
