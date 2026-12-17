@@ -62,6 +62,11 @@ install_tree() {
     find "$install_root" -type f | while IFS= read -r install_src; do
         install_relpath=${install_src#"$install_root/"}
 
+        # Older htop versions save search history beside the resolved htoprc.
+        if [ "$install_relpath" = .config/htop/htop_history ]; then
+            continue
+        fi
+
         if [ "$install_skip_overridden" = true ] && has_os_override "$install_relpath"; then
             continue
         fi

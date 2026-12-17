@@ -3,3 +3,4 @@ __pycache__/
 *~
 .DS_Store
 home/.config/alacritty/local.toml
+home/.config/htop/htop_history
