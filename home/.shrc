@@ -20,6 +20,9 @@ case $(uname -s) in
             HISTFILE=$HOME/.ksh_history
             HISTSIZE=10000
             HISTCONTROL=ignoredups:ignorespace
+            # ksh picks vi line editing when EDITOR contains "vi", as "nvim" does, and vi
+            # mode ignores the arrow keys. Restore emacs mode for arrow-key history recall.
+            set -o emacs
         fi
         ;;
 esac
