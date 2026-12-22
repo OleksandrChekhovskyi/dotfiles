@@ -26,7 +26,7 @@
       "url": "https://github.com/gbprod/cutlass.nvim"
     },
     "diffview.nvim": {
-      "commit": "5b2fb3c23f2af05fce34b2fbe42f731293534048",
+      "commit": "956a58fc0956c977e143d6d91d51acbaf4df1087",
       "ref": "refs/heads/nvim-ide",
       "url": "https://github.com/OleksandrChekhovskyi/diffview-plus.nvim"
     },
