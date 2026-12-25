@@ -70,13 +70,10 @@ if !isdirectory(expand(&undodir))
     call mkdir(expand(&undodir), 'p', 0700)
 endif
 
-" Safe only because cutlass sends deletes and changes to the black hole.
-" unnamedplus needs an X11 or Wayland build; macOS has +clipboard without either,
-" and there * and + are the same pasteboard, so unnamed is equivalent.
-if has('unnamedplus')
-    set clipboard=unnamedplus
-elseif has('clipboard')
-    set clipboard=unnamed
+" Only the <leader> clipboard mappings touch the system clipboard. The X11 default,
+" autoselect, would also put every visual selection in the primary selection.
+if has('clipboard')
+    set clipboard=
 endif
 
 set diffopt+=context:10
@@ -508,20 +505,15 @@ let mapleader = ' '
 nnoremap q <Nop>
 nnoremap Q q
 
-" cutlass sends c, d, s and friends to the black hole, leaving m as the explicit
-" cut, and noremap reaches the real operators. x and X stay unmapped so that
-" cutlass, which loads after this file and skips mapped keys, claims them as
-" "_x and "_X.
-nnoremap m d
-xnoremap m d
-nnoremap mm dd
-nnoremap M D
-nnoremap <Del> "_x
-xnoremap <Del> "_d
-
-" cutlass takes m for cut, so marks move here. Nothing else may start with gm,
-" or every mark would wait out 'timeoutlen'.
-nnoremap gm m
+" System clipboard. 'clipboard' is empty, so plain deletes and yanks never overwrite
+" text copied elsewhere. Visual paste uses P, which keeps the replaced text out of
+" the registers.
+nnoremap <leader>y "+y
+xnoremap <leader>y "+y
+nnoremap <leader>Y "+y$
+nnoremap <leader>p "+p
+nnoremap <leader>P "+P
+xnoremap <leader>p "+P
 
 nnoremap <silent> <C-s> :w<CR>
 inoremap <silent> <C-s> <Esc>:w<CR>

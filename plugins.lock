@@ -20,11 +20,6 @@
       "ref": "refs/heads/main",
       "url": "https://github.com/catppuccin/nvim"
     },
-    "cutlass.nvim": {
-      "commit": "d01b5c1943050fcda8edf5c89d4419c41a65890e",
-      "ref": "refs/heads/main",
-      "url": "https://github.com/gbprod/cutlass.nvim"
-    },
     "diffview.nvim": {
       "commit": "e74e270e3bc1156a7f3640579f861d7b22221e2a",
       "ref": "refs/heads/nvim-ide",
@@ -106,11 +101,6 @@
       "commit": "58eac06e81bad174cfa897614ae01adf0d31d10a",
       "ref": "refs/heads/main",
       "url": "https://github.com/yegappan/lsp"
-    },
-    "vim-cutlass": {
-      "commit": "7afd649415541634c8ce317fafbc31cd19d57589",
-      "ref": "refs/heads/master",
-      "url": "https://github.com/svermeulen/vim-cutlass"
     },
     "vim-fugitive": {
       "commit": "3b753cf8c6a4dcde6edee8827d464ba9b8c4a6f0",

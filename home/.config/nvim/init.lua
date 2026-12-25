@@ -62,9 +62,6 @@ vim.opt.autoread = true
 -- Spell
 vim.opt.spell = false
 
--- Clipboard (cutlass keeps deletes and changes from overwriting it)
-vim.opt.clipboard = "unnamedplus"
-
 -- Timing
 vim.opt.updatetime = 250
 vim.opt.timeoutlen = 300
@@ -365,10 +362,6 @@ end
 -- File icons; must precede the plugins that consume them.
 require("mini.icons").setup({})
 MiniIcons.mock_nvim_web_devicons()
-
--- Delete/change discard; m is the explicit cut. Cut sits on m, not x, so that
--- cutlass keeps x and X as single-character deletes into the black hole.
-require("cutlass").setup({ cut_key = "m", override_del = true })
 
 -- Detect indentation from existing buffers when no .editorconfig overrides it.
 require("guess-indent").setup({
@@ -810,11 +803,7 @@ require("diffview").setup({
       { "n", "<leader>e", diffview_actions.toggle_files, { desc = "Toggle file panel" } },
       { "n", "gf", diffview_goto_file, { desc = "Open the file at the matching line" } },
       { "n", "<leader>gm", diffview_actions.open_commit_log, { desc = "Show commit message" } },
-      -- nowait: cutlass maps mm, which would otherwise delay m.
-      { "n", "m", diffview_actions.open_commit_log, {
-        nowait = true,
-        desc = "Show commit message",
-      } },
+      { "n", "m", diffview_actions.open_commit_log, { desc = "Show commit message" } },
       -- H / L step files as in the diff windows; their defaults move to W and m.
       { "n", "H", diffview_actions.select_prev_entry, { desc = "Previous file" } },
       { "n", "L", diffview_actions.select_next_entry, { desc = "Next file" } },
@@ -825,10 +814,7 @@ require("diffview").setup({
       { "n", "<leader>e", diffview_actions.toggle_files, { desc = "Toggle file panel" } },
       { "n", "gf", diffview_goto_file, { desc = "Open the file at the matching line" } },
       { "n", "<leader>gm", diffview_actions.open_commit_log, { desc = "Show commit message" } },
-      { "n", "m", diffview_actions.open_commit_log, {
-        nowait = true,
-        desc = "Show commit message",
-      } },
+      { "n", "m", diffview_actions.open_commit_log, { desc = "Show commit message" } },
       -- H / L step files as in the diff windows; their defaults move to D and m.
       { "n", "H", diffview_actions.select_prev_entry, { desc = "Previous file" } },
       { "n", "L", diffview_actions.select_next_entry, { desc = "Next file" } },
@@ -1258,9 +1244,13 @@ end, { desc = "Indent right (keep selection)" })
 -- window stays on 'cedit' (CTRL-F). The shadowed q= (multicursor follow) is <leader>uf.
 map("n", "q", "<Nop>", { desc = "Unused (q closes windows)" })
 
--- cutlass takes m for cut, so marks move here. Nothing else may start with gm,
--- or every mark would wait out 'timeoutlen'.
-map("n", "gm", "m", { desc = "Set mark" })
+-- System clipboard. 'clipboard' stays unset, so plain deletes and yanks never overwrite text
+-- copied elsewhere. Visual paste uses P, which keeps the replaced text out of the registers.
+map({ "n", "x" }, "<leader>y", '"+y', { desc = "Copy to system clipboard" })
+map("n", "<leader>Y", '"+y$', { desc = "Copy to end of line to system clipboard" })
+map("n", "<leader>p", '"+p', { desc = "Paste system clipboard after" })
+map("n", "<leader>P", '"+P', { desc = "Paste system clipboard before" })
+map("x", "<leader>p", '"+P', { desc = "Replace with system clipboard" })
 
 -- Diagnostics / quickfix
 map("n", "<leader>xd", vim.diagnostic.setqflist, { desc = "Diagnostics to quickfix" })

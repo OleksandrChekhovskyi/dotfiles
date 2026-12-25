@@ -16,10 +16,6 @@
           "url": "https://github.com/tpope/vim-sleuth",
           "ref": "refs/heads/master"
         },
-        "vim-cutlass": {
-          "url": "https://github.com/svermeulen/vim-cutlass",
-          "ref": "refs/heads/master"
-        },
         "lsp": {
           "url": "https://github.com/yegappan/lsp",
           "ref": "refs/heads/main"
@@ -48,10 +44,6 @@
         },
         "guess-indent.nvim": {
           "url": "https://github.com/NMAC427/guess-indent.nvim",
-          "ref": "refs/heads/main"
-        },
-        "cutlass.nvim": {
-          "url": "https://github.com/gbprod/cutlass.nvim",
           "ref": "refs/heads/main"
         },
         "nui.nvim": {
